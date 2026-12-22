@@ -36,7 +36,7 @@ cp .env.example .env      # GENRANK_API_KEY 와 SITE 를 채운다
 npm run update            # 받기, 대조, 만들기. 결과는 dist/
 ```
 
-`npm run update`는 GenRank.com의 새 주 측정이 끝났을 때만 자료를 다시 받습니다. 바로 돌려 보려면 `npm run update -- --force`를 씁니다. 운영 중인 사이트는 이 명령을 매일 한 번 돌려 새 주가 끝나면 바로 갱신합니다. 인허가 파일이 약 940MB라 처음에는 몇 분 걸립니다.
+`npm run update`는 GenRank.com의 새 주 측정이 끝났을 때만 자료를 다시 받습니다. 바로 돌려 보려면 `npm run update -- --force`를 씁니다. 매일 돌려도 새 주가 아니면 아무것도 바꾸지 않습니다. `.env`에 `WRANGLER`를 넣으면 만든 뒤 바로 올립니다. 인허가 파일이 약 940MB라 처음에는 몇 분 걸립니다.
 
 | 파일 | 하는 일 |
 |---|---|
