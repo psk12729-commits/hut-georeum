@@ -1,6 +1,8 @@
 // 화면 조각과 페이지. 자료는 data.mjs 가 만든 것만 받는다
+// 페이지는 첫 화면, 동네마다 하나, 폐업한 집마다 하나. 제목과 설명과 공유 그림은 page() 를 부를 때마다 따로 넘긴다
 import { cleanName, hash } from './data.mjs';
 import { daysBetween } from './lib.mjs';
+import { fixAnswer } from './src/fix.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (text) => String(text).replace(/[&<>"]/g, (ch) => ENTITIES[ch]);
@@ -44,7 +46,7 @@ function shorten(text) {
 
 function distanceText(meters) {
   if (meters < 15) return '같은 건물';
-  if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)}m 거리`;
+  if (meters < 995) return `${Math.max(10, Math.round(meters / 10) * 10)}m 거리`;
   return `${(meters / 1000).toFixed(1)}km 거리`;
 }
 
@@ -93,28 +95,32 @@ export function createView(data, SITE) {
         return `<option value="${up}${slug}/"${selected}>${esc(label)}</option>`;
       });
     return lines(
-      '<div><label for="r">오늘 갈 동네</label>',
-      `<select id="r"><option value="">동네 고르기</option>${options.join('')}</select></div>`,
+      '<label for="r">오늘 갈 동네</label>',
+      `<select id="r"><option value="">동네 고르기</option>${options.join('')}</select>`,
     );
   }
 
-  function street({ up, title, current = '', fronts }) {
+  function street({ up, title, current = '', fronts, more = '' }) {
     const home = up || './';
     return lines(
       `<div class="night"><div class="w bar"><a href="${home}">헛걸음</a>`,
       `<span><a href="${home}#paste">받은 답 붙이기</a><a href="${home}#all">동네 전체</a></span></div>`,
-      `<div class="w say"><h1>${title}</h1>${regionSelect(up, current)}</div>`,
+      `<div class="w say"><h1>${title}</h1><div>${regionSelect(up, current)}${more}</div></div>`,
       `<ul class="w street">${fronts.join('')}</ul><div class="road"></div></div>`,
     );
   }
+
+  /** 인용문 바로 아래에 다는 GenRank.com 원문 링크 */
+  const asked = (slug, model) =>
+    `<a href="${questionLink(slug)}">“${esc(questionText[slug])}” ${esc(model)}의 답, GenRank.com</a>`;
 
   // ── 문 닫은 집 한 줄: 언제 닫았나 · AI가 뭐라 했나 · 대신 갈 집
   function quote(shop) {
     const model = modelName[shop.quote.m] || shop.quote.m;
     const hasStory = plain(shop.quote.t).length > plain(cleanName(shop.name)).length + 14;
     return hasStory
-      ? `<blockquote>“${esc(shorten(shop.quote.t))}”<cite>${esc(model)}의 이번 주 답변</cite></blockquote>`
-      : `<p>${esc(model)} 모델이 이번 주 답변에서 이름을 댔습니다.</p>`;
+      ? `<blockquote>“${esc(shorten(shop.quote.t))}”<cite>${asked(data.questionOf(shop), model)}</cite></blockquote>`
+      : `<p>이번 주 답변에서 이름만 댔습니다. ${asked(data.questionOf(shop), model)}</p>`;
   }
 
   function replacement(shop) {
@@ -146,7 +152,7 @@ export function createView(data, SITE) {
     return lines(
       `<div class="go"><span>대신 갈 ${kind}, ${distanceText(data.distance(other, shop))}</span>`,
       `<b>${esc(cleanName(other.name))}</b><p>${esc(other.addr)}</p>`,
-      hasStory && `<p class="why">“${esc(shorten(saying.t))}” ${esc(modelName[saying.m])}</p>`,
+      hasStory && `<p class="why">“${esc(shorten(saying.t))}”<cite>${asked(saying.q, modelName[saying.m])}</cite></p>`,
       `<p class="act"><a class="btn" href="${link}">길찾기</a></p></div>`,
     );
   }
@@ -154,13 +160,14 @@ export function createView(data, SITE) {
   const closedRow = (shop, up) =>
     lines(
       `<li id="${anchor(shop)}"><p class="when"><strong>${ago(shop.d)}</strong>`,
-      `<time datetime="${shop.d}">${dotted(shop.d)}<br>폐업 신고</time></p>`,
+      `<time datetime="${shop.d}">${dotted(shop.d)} <br>폐업 신고</time></p>`,
       `<div><h3><a href="${up}${pagePath(shop)}">${esc(cleanName(shop.name))}</a></h3><p>${esc(shop.addr)}</p>`,
       quote(shop),
       shop.ms.length > 1 && `<p>AI ${shop.ms.length}곳이 이번 주에 이 집을 말했습니다.</p>`,
       replacement(shop),
       certainty(shop),
-      `<p class="act">${sources(shop.q)}</p></div>`,
+      shop.q.length > 1 && `<p class="act">${sources(shop.q.filter((slug) => slug !== data.questionOf(shop)))}</p>`,
+      '</div>',
       `${alternative(shop)}</li>`,
     );
   const closedList = (shops, up = '') => `<ul class="list">${shops.map((s) => closedRow(s, up)).join('')}</ul>`;
@@ -188,7 +195,32 @@ export function createView(data, SITE) {
       '<p>같은 지역에 같은 이름의 영업 기록이 하나도 없고 2023년 뒤에 폐업 신고한 집만 골랐습니다.',
       'AI가 말한 동네와 신고 주소가 다르거나, 같은 자리에 비슷한 이름이 다시 신고된 집은 뺐습니다.',
       '그래도 이름을 바꿔 옮긴 집은 틀릴 수 있으니 멀리 가신다면 전화로 확인하세요.</p></div></footer>',
-      `<script src="${up}app.js" defer></script></body></html>`,
+      `<script src="${up}app.js" type="module"></script></body></html>`,
+    );
+  }
+
+  // ── 답 고치기: src/app.js 가 names.json 으로 받아 쓰고, 첫 화면의 보기도 같은 함수로 만든다
+  const signName = (shop) => cleanName(shop.name).replace(/\s*\(.*\)/, '');
+  const forFixing = (shop) => ({
+    n: signName(shop),
+    d: dotted(shop.d),
+    alts: data
+      .alternativesTo(shop)
+      .slice(0, 5)
+      .map((o) => ({ n: signName(o), a: o.addr.replace(/\s*[,(].*$/, ''), m: distanceText(data.distance(o, shop)) })),
+  });
+
+  function fixingExample() {
+    const shop = data.shut.find(
+      (s) => data.alternativeTo(s) && plain(s.quote.t).length > 40 && s.quote.t.startsWith(cleanName(s.name)),
+    );
+    if (!shop) return '';
+    const said = shorten(shop.quote.t);
+    const { notes, body } = fixAnswer(said, [forFixing(shop)]);
+    return lines(
+      '<dl class="swap"><dt>이번 주 AI가 한 답</dt>',
+      `<dd>${esc(said)}<cite>${asked(data.questionOf(shop), modelName[shop.quote.m])}</cite></dd>`,
+      `<dt>고친 답</dt><dd>${esc(notes[0])}<br>${esc(body).replace(/\(폐업[^)]*\)/, '<mark>$&</mark>')}</dd></dl>`,
     );
   }
 
@@ -210,18 +242,19 @@ export function createView(data, SITE) {
       return `<div><h3>${esc(title)}</h3><p>${links.join('')}</p></div>`;
     };
 
+    const more = '<a class="hand" href="#paste">AI가 준 답을 통째로 고치기</a><p id="again" role="status" hidden></p>';
     return page({
       up: '',
       path: '',
       title: '헛걸음: AI가 추천했는데 이미 폐업한 식당과 카페',
       description: `이번 주 AI가 추천한 전국 식당과 카페 중 ${shut}곳은 폐업 신고가 끝난 집입니다. 출발 전에 동네를 골라 확인하세요.`,
       body: lines(
-        street({ up: '', title: `AI가 가 보라던 집,<br><em>${shut}곳</em>은 문 닫았습니다`, fronts }),
-        '<div class="w"><section id="paste"><h2>AI한테 받은 답을 붙여 보세요</h2>',
+        street({ up: '', title: `AI가 가 보라던 집,<br><em>${shut}곳</em>은 문 닫았습니다`, fronts, more }),
+        '<div class="w"><section id="paste"><h2>AI가 준 답에서 문 닫은 집을 찾아 고쳐 드립니다</h2>',
         '<textarea aria-label="AI에게 받은 맛집 답변" aria-describedby="scope"',
         ' placeholder="강릉 순두부 맛집 알려 달라고 해서 받은 답을 통째로"></textarea>',
-        `<p class="week" id="scope">이번 주 AI 답변에 나온 ${total}곳 안에서 찾습니다.</p>`,
-        '<div id="got" aria-live="polite"></div></section>',
+        `<p class="week" id="scope">이번 주 AI 답변에 나온 ${total}곳 안에서 찾습니다. 붙인 글은 이 브라우저에만 남습니다.</p>`,
+        `<div id="got" aria-live="polite"></div>${fixingExample()}</section>`,
         '<section><h2>문 닫은 지 가장 오래됐는데 아직 추천되는 집</h2>',
         `<p class="week">이번 주 AI 답변에 나온 식당과 카페 ${total}곳을 전국 인허가 기록과 맞춰 봤습니다.`,
         `${data.openCount.toLocaleString()}곳은 영업 기록이 있고, ${shut}곳은 폐업 신고가 끝났습니다.`,
@@ -283,6 +316,7 @@ export function createView(data, SITE) {
           fronts,
         }),
         `<div class="w"><section><h2>문 닫은 집과 대신 갈 집</h2>${summary}<p class="week">${measured}</p>`,
+        `<p class="act">${sources(data.questionsIn(region))}</p>`,
         `${closedList(closed, '../')}</section></div>`,
       ),
     });
@@ -346,5 +380,5 @@ export function createView(data, SITE) {
       }),
     });
 
-  return { homePage, regionPage, shopPage, notFoundPage };
+  return { forFixing, homePage, regionPage, shopPage, notFoundPage };
 }

@@ -1,7 +1,7 @@
 // data/match.json 으로 정적 페이지를 만든다. SITE=https://주소 node build.mjs
 import fs from 'fs';
 import path from 'path';
-import { cleanName, hash, siteData } from './data.mjs';
+import { hash, siteData } from './data.mjs';
 import { createView } from './view.mjs';
 
 const SITE = (process.env.SITE || '').replace(/\/$/, '');
@@ -16,7 +16,7 @@ const write = (file, text) => {
 
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist/og', { recursive: true });
-for (const file of ['style.css', 'app.js', 'icon.svg']) fs.copyFileSync(`src/${file}`, `dist/${file}`);
+for (const file of ['style.css', 'app.js', 'fix.js', 'icon.svg']) fs.copyFileSync(`src/${file}`, `dist/${file}`);
 
 write('index.html', view.homePage());
 write('404.html', view.notFoundPage());
@@ -35,8 +35,9 @@ const hashesByRegion = (code) =>
 write(
   'names.json',
   JSON.stringify({
+    date: data.licenseDate,
     shut: data.shut.map((shop) => ({
-      n: cleanName(shop.name).replace(/\s*\(.*\)/, ''),
+      ...view.forFixing(shop),
       g: data.regionLabel(shop.region),
       r: shop.region,
       a: data.ago(shop.d),

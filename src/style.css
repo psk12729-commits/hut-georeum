@@ -309,11 +309,81 @@ textarea {
 }
 #got {
   margin-top: 14px;
-  min-height: 56px;
   font-size: 19px;
 }
 #got b {
   color: var(--red);
+}
+#got h3,
+.swap dt {
+  font: 400 23px/1.3 'Do Hyeon';
+  margin-top: 20px;
+}
+#got pre {
+  font: 400 17px/1.65 'Gothic A1', sans-serif;
+  white-space: pre-wrap;
+  background: #fff;
+  border: 2px solid var(--ink);
+  padding: 14px 16px;
+  margin: 8px 0 12px;
+}
+mark {
+  background: #ffe9ad;
+  color: inherit;
+}
+#got button {
+  font: 500 17px 'Gothic A1';
+  min-height: 50px;
+  padding: 0 22px;
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+  cursor: pointer;
+}
+#got button:hover {
+  background: var(--red);
+}
+#got:not(:empty) + .swap {
+  display: none;
+}
+.swap {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 14px 32px;
+  border-top: 2px solid var(--ink);
+  padding-top: 18px;
+}
+.swap dt {
+  margin: 0;
+}
+.swap dd {
+  margin: 0;
+}
+.swap cite,
+.why cite {
+  display: block;
+  font-style: normal;
+  font-size: 15px;
+  color: #5a554b;
+}
+.hand {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 500;
+}
+.hand:hover,
+#again a:hover {
+  color: var(--lamp);
+}
+#again {
+  border-top: 1px solid #6b655c;
+  padding-top: 10px;
+}
+#again b {
+  color: var(--lamp);
+  font-weight: 500;
 }
 .reg {
   margin-top: 20px;
@@ -413,6 +483,13 @@ footer p {
   .list > li {
     grid-template-columns: 1fr;
     gap: 6px;
+  }
+  .swap {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .swap dt:not(:first-child) {
+    margin-top: 14px;
   }
   .reg div {
     grid-template-columns: 1fr;

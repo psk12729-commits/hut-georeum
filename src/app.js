@@ -1,10 +1,7 @@
+import { fixAnswer, mentions, plain } from './fix.js';
+
 (() => {
   const $ = (selector) => document.querySelector(selector);
-  const plain = (text) =>
-    text
-      .normalize('NFC')
-      .toLowerCase()
-      .replace(/[^가-힣a-z0-9]/g, '');
   const esc = (text) => text.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
   // data.mjs 의 hash.forBrowser 와 같은 값이 나와야 한다
   const hash = (text) => {
@@ -43,13 +40,6 @@
   const LONGEST_NAME = 6; // 낱말 여섯 개까지 이어 붙여 가게 이름으로 본다
   let records;
   let turn = 0;
-
-  /** 이름 앞뒤가 낱말 경계일 때만 가게 이름으로 본다 */
-  function mentions(text, name) {
-    const body = [...plain(name)].join("[\\s·.'’&-]*");
-    const end = '(?=$|[^가-힣A-Za-z0-9]|[은는이가도](?:[^가-힣]|$))';
-    return new RegExp(`(?<![가-힣A-Za-z0-9])${body}${end}`, 'i').test(text);
-  }
 
   /** 붙인 글의 낱말을 이어 보며 영업 기록이 있는 이름과 확인하지 못한 이름을 찾는다 */
   function sortNames(text, regions) {
@@ -92,28 +82,106 @@
     if (!regions.length) lines.push('동네 이름을 함께 적으면 영업 중인 집까지 찾아 드립니다.');
     else if (lines.length) lines.push('여기 안 나온 집은 이번 주 자료에 없습니다. 전화로 확인하세요.');
     else lines.push('붙인 글에서 이번 주 자료와 맞는 가게를 찾지 못했습니다.');
-    return lines.map((line) => `<p>${line}</p>`).join('');
+    const html = lines.map((line) => `<p>${line}</p>`).join('');
+    if (!sure.length) return { html, closed: [], open: [...open] };
+    const { notes, body } = fixAnswer(text, sure);
+    const marked = esc([...notes, '', body].join('\n')).replace(/\(폐업[^)]*\)/g, '<mark>$&</mark>');
+    const fixed = `<h3>고친 답</h3><pre>${marked}</pre><button type="button">고친 답 복사</button>`;
+    return { html: html + fixed, closed: sure.map((shop) => shop.n), open: [...open] };
   }
+
+  // 붙인 답을 이 브라우저에 남겨 두고, 새 기록이 나온 뒤 다시 오면 그사이 문 닫은 집이 있는지 본다
+  const KEY = 'hut-georeum';
+  const saved = {
+    read() {
+      try {
+        return JSON.parse(localStorage.getItem(KEY));
+      } catch {
+        return null;
+      }
+    },
+    write(value) {
+      try {
+        if (value) localStorage.setItem(KEY, JSON.stringify(value));
+        else localStorage.removeItem(KEY);
+      } catch {
+        // 저장을 막아 둔 브라우저에서는 이어 보기만 빠진다
+      }
+    },
+  };
+
+  async function load() {
+    if (records) return;
+    const response = await fetch('names.json');
+    if (!response.ok) throw new Error(response.status);
+    records = await response.json();
+  }
+
+  function show(text) {
+    const { html, closed, open } = report(text);
+    out.innerHTML = html;
+    return { text, closed, open, date: records.date };
+  }
+
+  out.onclick = async (event) => {
+    if (!event.target.matches('button')) return;
+    const fixed = $('#got pre');
+    try {
+      await navigator.clipboard.writeText(fixed.textContent);
+      event.target.textContent = '복사했습니다';
+    } catch {
+      getSelection().selectAllChildren(fixed);
+      event.target.textContent = '복사가 막혀 글을 골라 두었습니다';
+    }
+  };
+
+  async function lookAgain() {
+    const last = saved.read();
+    if (!last?.text) return;
+    try {
+      await load();
+    } catch {
+      return;
+    }
+    input.value = last.text;
+    const now = show(last.text);
+    const news = now.closed.filter((name) => !last.closed.includes(name));
+    // 지난번에는 영업 기록을 봤는데 이번 주 자료에 이름이 없는 집은 괜찮다고 말하지 않는다
+    const lost = last.open.filter((name) => !now.open.includes(name) && !news.includes(name));
+    const [, month, day] = records.date.split('-').map(Number);
+    const again = $('#again');
+    again.hidden = false;
+    again.innerHTML =
+      last.date === records.date
+        ? '<a href="#paste">지난번에 붙인 답 이어 보기</a>'
+        : `지난번에 붙인 답을 ${month}월 ${day}일 기록으로 다시 봤습니다. ` +
+          (news.length ? `새로 문 닫은 집: <b>${news.map(esc).join(', ')}</b>. ` : '') +
+          (lost.length ? `이번 주 자료에 없어 다시 확인하지 못한 집: ${lost.map(esc).join(', ')}. ` : '') +
+          (news.length || lost.length ? '' : '새로 문 닫은 집은 없습니다. ') +
+          '<a href="#paste">보기</a>';
+    // 눌러 볼 때까지는 다음에 와도 같은 소식을 다시 알린다
+    again.querySelector('a').onclick = () => saved.write(now);
+  }
+  lookAgain();
 
   input.oninput = async () => {
     const mine = ++turn;
     const text = input.value;
     if (plain(text).length < 3) {
       out.textContent = '';
+      saved.write(null);
       return;
     }
     if (!records) {
       out.textContent = '기록을 불러오는 중입니다.';
       try {
-        const response = await fetch('names.json');
-        if (!response.ok) throw new Error(response.status);
-        records = await response.json();
+        await load();
       } catch {
         out.textContent = '기록을 불러오지 못했습니다. 인터넷 연결을 확인하고 글자를 하나 고쳐 다시 시도해 주세요.';
         return;
       }
       if (mine !== turn) return;
     }
-    out.innerHTML = report(text);
+    saved.write(show(text));
   };
 })();

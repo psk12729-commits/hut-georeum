@@ -69,7 +69,7 @@ export function siteData() {
 
   /** 지역과 가게마다 AI가 한 말 한 줄. 가게 이름으로 시작하는 긴 줄을 고른다. */
   const sayings = new Map();
-  for (const { region, responses } of answers)
+  for (const { region, question, responses } of answers)
     for (const { model_id, response_text, entities } of responses) {
       const lines = response_text.split('\n').map((line) => ({ line, plain: line.replace(/[\s*()]/g, '') }));
       for (const { name } of entities) {
@@ -85,10 +85,22 @@ export function siteData() {
         const key = `${region}|${name}`;
         const old = sayings.get(key);
         if (!old || (text.startsWith(name.slice(0, 3)) && text.length > old.t.length))
-          sayings.set(key, { m: model_id, t: text });
+          sayings.set(key, { m: model_id, t: text, q: question.slug });
       }
     }
   const sayingOf = (shop) => sayings.get(`${shop.region}|${shop.name}`) || { t: '' };
+
+  /** 인용문이 나온 질문. 옆에 GenRank.com 원문 링크를 달 때 쓴다 */
+  function questionOf(shop) {
+    const name = cleanName(shop.name).replace(/\s*\(.*\)/, '');
+    const from = answers.find(
+      ({ region, question, responses }) =>
+        region === shop.region &&
+        shop.q.includes(question.slug) &&
+        responses.some((r) => r.model_id === shop.quote.m && r.response_text.includes(name)),
+    );
+    return from ? from.question.slug : shop.q[0];
+  }
 
   const kindOf = (shop) => shop.q[0].split('--')[0];
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -98,16 +110,17 @@ export function siteData() {
   };
 
   /** 3km 안에서 영업 기록이 있는 같은 종류의 가게. 음식이 겹치는 집을 먼저, 그다음 가까운 집. */
-  function alternativeTo(shop) {
-    if (!shop.x) return null;
+  function alternativesTo(shop) {
+    if (!shop.x) return [];
     const tastes = tastesOf(shop);
     const nearby = shops
       .filter((o) => o.st === 'open' && o.region === shop.region && o.x && kindOf(o) === kindOf(shop))
       .filter((o) => distance(o, shop) < 3000 && o.nm !== shop.now)
       .map((o) => ({ shop: o, meters: distance(o, shop), alike: tastesOf(o).some((t) => tastes.includes(t)) }))
       .sort((a, b) => b.alike - a.alike || a.meters - b.meters);
-    return nearby[0]?.shop || null;
+    return nearby.map((o) => o.shop);
   }
+  const alternativeTo = (shop) => alternativesTo(shop)[0] || null;
 
   function ago(date) {
     const days = Math.floor(daysBetween(date, match.maxUpd.slice(0, 10)));
@@ -161,6 +174,8 @@ export function siteData() {
     kindOf,
     distance,
     sayingOf,
+    questionOf,
+    alternativesTo,
     alternativeTo,
     ago,
     pagePath,
