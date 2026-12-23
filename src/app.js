@@ -1,14 +1,119 @@
-(()=>{const $=s=>document.querySelector(s),nz=s=>s.normalize('NFC').toLowerCase().replace(/[^가-힣a-z0-9]/g,''),esc=x=>x.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(36)};
-// 화살표 키로 훑는 동안에는 넘어가지 않고 Enter 를 눌렀을 때 간다
-const s=$('select');if(s){let key=false;const go=()=>{if(s.value)location.href=s.value};s.onpointerdown=()=>key=false;s.onkeydown=e=>{if(e.key==='Enter'&&s.value){e.preventDefault();go()}else key=true};s.onchange=()=>{if(!key)go()}}
-const o=$('.old');if(o&&Date.now()-Date.parse(o.dataset.w+'T00:00+09:00')>12*864e5)o.style.display='block';
-const t=$('textarea');if(!t)return;let D,n=0;const out=$('#got');
-// 이름 앞뒤가 낱말 경계일 때만 가게 이름으로 본다
-const find=(txt,name)=>{const c=[...nz(name)].map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('[\\s·.\'’&-]*');const m=new RegExp('(?<![가-힣A-Za-z0-9])'+c+'(?=$|[^가-힣A-Za-z0-9]|[은는이가도](?:[^가-힣]|$))','i').exec(txt);return m&&m.index};
-t.oninput=async()=>{const me=++n,v=t.value;if(nz(v).length<3){out.textContent='';return}
- if(!D){out.textContent='기록을 불러오는 중입니다.';try{const r=await fetch('names.json');if(!r.ok)throw 0;D=await r.json()}catch{out.textContent='기록을 불러오지 못했습니다. 인터넷 연결을 확인하고 글자를 하나 고쳐 다시 시도해 주세요.';return}if(me!==n)return}
- const hit=D.shut.filter(x=>find(v,x.n)!==null),sure=hit.filter(x=>x.w.some(w=>v.includes(w))),may=hit.filter(x=>!sure.includes(x)),regs=[...new Set([...D.reg.filter(r=>v.includes(r[0])).map(r=>r[1]),...sure.map(x=>x.r)])];
- // 낱말을 여섯 개까지 이어 붙여 영업 기록과 견준다
- const open=[],w=v.split(/[\s,.:;*()[\]"“”'‘’\n/|]+/).filter(x=>nz(x));if(regs.length){const S=regs.map(r=>new Set(D.open[r]));for(let i=0;i<w.length;i++)for(let k=Math.min(6,w.length-i);k>0;k--){const p=w.slice(i,i+k).join(' '),z=nz(p);if(z.length>=3&&S.some(x=>x.has(hash(z)))){if(!open.includes(p))open.push(p);i+=k-1;break}}}
- out.innerHTML=sure.map(x=>`<p><b>${esc(x.n)}</b> ${x.a} 폐업했습니다. <a href="${x.u}">대신 갈 곳 보기</a></p>`).join('')+may.map(x=>`<p>${esc(x.n)}, 혹시 ${esc(x.g)}에 있는 집인가요? 그 집은 ${x.a} 폐업했습니다. <a href="${x.u}">주소 확인하기</a></p>`).join('')+(open.length?`<p>영업 기록이 있는 집: ${open.map(esc).join(', ')}</p>`:'')+(regs.length?(hit.length||open.length?'<p>여기 안 나온 집은 이름만으로 확인하지 못했습니다.</p>':'<p>붙인 글에서 기록과 맞는 가게를 찾지 못했습니다.</p>'):'<p>동네 이름을 함께 적으면 영업 중인 집까지 찾아 드립니다.</p>')}})();
+(() => {
+  const $ = (selector) => document.querySelector(selector);
+  const plain = (text) =>
+    text
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(/[^가-힣a-z0-9]/g, '');
+  const esc = (text) => text.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  // data.mjs 의 hash.forBrowser 와 같은 값이 나와야 한다
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return h.toString(36);
+  };
+
+  // 동네 고르기. 화살표 키로 훑는 동안에는 넘어가지 않고 Enter 를 눌렀을 때 간다
+  const select = $('select');
+  if (select) {
+    let byKeyboard = false;
+    const go = () => {
+      if (select.value) location.href = select.value;
+    };
+    select.onpointerdown = () => (byKeyboard = false);
+    select.onkeydown = (event) => {
+      if (event.key === 'Enter' && select.value) {
+        event.preventDefault();
+        go();
+      } else byKeyboard = true;
+    };
+    select.onchange = () => {
+      if (!byKeyboard) go();
+    };
+  }
+
+  // 측정한 주에서 12일이 지나면 묵은 자료라고 알린다
+  const old = $('.old');
+  if (old && Date.now() - Date.parse(old.dataset.w + 'T00:00+09:00') > 12 * 864e5) old.style.display = 'block';
+
+  // 받은 답 붙이기. 붙인 글은 이 안에서만 읽고 어디로도 보내지 않는다
+  const input = $('textarea');
+  if (!input) return;
+  const out = $('#got');
+  const LONGEST_NAME = 6; // 낱말 여섯 개까지 이어 붙여 가게 이름으로 본다
+  let records;
+  let turn = 0;
+
+  /** 이름 앞뒤가 낱말 경계일 때만 가게 이름으로 본다 */
+  function mentions(text, name) {
+    const body = [...plain(name)].join("[\\s·.'’&-]*");
+    const end = '(?=$|[^가-힣A-Za-z0-9]|[은는이가도](?:[^가-힣]|$))';
+    return new RegExp(`(?<![가-힣A-Za-z0-9])${body}${end}`, 'i').test(text);
+  }
+
+  /** 붙인 글의 낱말을 이어 보며 영업 기록이 있는 이름과 확인하지 못한 이름을 찾는다 */
+  function sortNames(text, regions) {
+    const listed = (kind, key) => regions.some((region) => records[kind][region].includes(key));
+    const words = text.split(/[\s,.:;*()[\]"“”'‘’\n/|]+/).filter(plain);
+    const found = { open: new Set(), unknown: new Set() };
+    for (let i = 0; i < words.length; i++)
+      for (let size = Math.min(LONGEST_NAME, words.length - i); size > 0; size--) {
+        const name = words.slice(i, i + size).join(' ');
+        if (plain(name).length < 3) continue;
+        const key = hash(plain(name));
+        const kind = ['open', 'unknown'].find((k) => listed(k, key));
+        if (!kind) continue;
+        found[kind].add(name);
+        i += size - 1;
+        break;
+      }
+    return found;
+  }
+
+  function report(text) {
+    const closed = records.shut.filter((shop) => mentions(text, shop.n));
+    const sure = closed.filter((shop) => shop.w.some((word) => text.includes(word)));
+    const maybe = closed.filter((shop) => !sure.includes(shop));
+    const named = records.reg.filter(([label]) => text.includes(label)).map(([, slug]) => slug);
+    const regions = [...new Set([...named, ...sure.map((shop) => shop.r)])];
+    const { open, unknown } = sortNames(text, regions);
+    const list = (names) => [...names].map(esc).join(', ');
+
+    const lines = [
+      ...sure.map((s) => `<b>${esc(s.n)}</b> ${s.a} 폐업했습니다. <a href="${s.u}">대신 갈 곳 보기</a>`),
+      ...maybe.map(
+        (s) =>
+          `${esc(s.n)}, 혹시 ${esc(s.g)}에 있는 집인가요? 그 집은 ${s.a} 폐업했습니다. ` +
+          `<a href="${s.u}">주소 확인하기</a>`,
+      ),
+    ];
+    if (open.size) lines.push(`영업 기록이 있는 집: ${list(open)}`);
+    if (unknown.size) lines.push(`확인하지 못한 집: ${list(unknown)}`);
+    if (!regions.length) lines.push('동네 이름을 함께 적으면 영업 중인 집까지 찾아 드립니다.');
+    else if (lines.length) lines.push('여기 안 나온 집은 이번 주 자료에 없습니다. 전화로 확인하세요.');
+    else lines.push('붙인 글에서 이번 주 자료와 맞는 가게를 찾지 못했습니다.');
+    return lines.map((line) => `<p>${line}</p>`).join('');
+  }
+
+  input.oninput = async () => {
+    const mine = ++turn;
+    const text = input.value;
+    if (plain(text).length < 3) {
+      out.textContent = '';
+      return;
+    }
+    if (!records) {
+      out.textContent = '기록을 불러오는 중입니다.';
+      try {
+        const response = await fetch('names.json');
+        if (!response.ok) throw new Error(response.status);
+        records = await response.json();
+      } catch {
+        out.textContent = '기록을 불러오지 못했습니다. 인터넷 연결을 확인하고 글자를 하나 고쳐 다시 시도해 주세요.';
+        return;
+      }
+      if (mine !== turn) return;
+    }
+    out.innerHTML = report(text);
+  };
+})();

@@ -1,50 +1,437 @@
-*{box-sizing:border-box;margin:0}
-:root{--night:#23211f;--paper:#f6f1e4;--ink:#1d1b18;--lamp:#ffc94a;--red:#d5402b}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:20px}
-body{font:400 17px/1.65 "Gothic A1",sans-serif;background:var(--paper);color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
-a{color:inherit;text-underline-offset:4px}
-.w{width:min(1160px,100% - 40px);margin-inline:auto}
-h1,h2{font-family:"Do Hyeon","Gothic A1",sans-serif;font-weight:400;line-height:1.2;text-wrap:balance}
-.night{background:var(--night);color:#fff;overflow:hidden}
-.night .bar{display:flex;justify-content:space-between;align-items:center;min-height:60px}
-.night .bar a{font:400 22px "Do Hyeon";text-decoration:none;min-height:44px;display:flex;align-items:center}
-.night .bar span{display:flex;gap:22px}.night .bar span a{font:500 16px "Gothic A1"}.night .bar a:hover{color:var(--lamp)}
-.say{padding:20px 0 40px;display:grid;grid-template-columns:1fr 340px;gap:20px 56px;align-items:end}
-.say h1{font-size:clamp(34px,5vw,62px)}.say h1 em{font-style:normal;color:var(--lamp)}
-.say label{display:block;font-weight:500;margin-bottom:8px}
-select{width:100%;font:500 19px "Gothic A1";min-height:58px;padding:0 14px;border:0;background:var(--lamp);color:var(--ink);border-radius:0;cursor:pointer;appearance:none;padding-right:48px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12'%3E%3Cpath d='M1 1l8 9 8-9' fill='none' stroke='%231d1b18' stroke-width='2.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 18px center}
-select:hover{background-color:#ffd878}
-:focus-visible{outline:4px solid #4fa3ff;outline-offset:3px}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+:root {
+  --night: #23211f;
+  --paper: #f6f1e4;
+  --ink: #1d1b18;
+  --lamp: #ffc94a;
+  --red: #d5402b;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  scroll-padding-top: 20px;
+}
+body {
+  font:
+    400 17px/1.65 'Gothic A1',
+    sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.w {
+  width: min(1160px, 100% - 40px);
+  margin-inline: auto;
+}
+h1,
+h2 {
+  font-family: 'Do Hyeon', 'Gothic A1', sans-serif;
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.night {
+  background: var(--night);
+  color: #fff;
+  overflow: hidden;
+}
+.night .bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 60px;
+}
+.night .bar a {
+  font: 400 22px 'Do Hyeon';
+  text-decoration: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.night .bar span {
+  display: flex;
+  gap: 22px;
+}
+.night .bar span a {
+  font: 500 16px 'Gothic A1';
+}
+.night .bar a:hover {
+  color: var(--lamp);
+}
+.say {
+  padding: 20px 0 40px;
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 20px 56px;
+  align-items: end;
+}
+.say h1 {
+  font-size: clamp(34px, 5vw, 62px);
+}
+.say h1 em {
+  font-style: normal;
+  color: var(--lamp);
+}
+.say label {
+  display: block;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+select {
+  width: 100%;
+  font: 500 19px 'Gothic A1';
+  min-height: 58px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--lamp);
+  color: var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+  appearance: none;
+  padding-right: 48px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12'%3E%3Cpath d='M1 1l8 9 8-9' fill='none' stroke='%231d1b18' stroke-width='2.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 18px center;
+}
+select:hover {
+  background-color: #ffd878;
+}
+:focus-visible {
+  outline: 4px solid #4fa3ff;
+  outline-offset: 3px;
+}
 /* 골목: 불 켜진 집 = 영업 기록 있음, 셔터 내린 집 = 폐업 신고 */
-.street{display:flex;flex-wrap:wrap;align-items:flex-end;row-gap:26px;list-style:none;padding:0}
-.street li{flex:var(--g) 1 var(--b);min-width:0;border-bottom:12px solid #5d5850}
-.shop{display:flex;flex-direction:column;height:var(--h);text-decoration:none;color:#fff;background:var(--wall);position:relative}
-.sign{background:var(--sg);color:var(--sc);font:400 clamp(17px,1.7vw,23px)/1.15 "Do Hyeon";padding:10px 10px 8px;text-align:center;min-height:58px;display:flex;align-items:center;justify-content:center}
-.in{flex:1;margin:12px 12px 0;display:flex;gap:8px}
-.in i{flex:1;background:var(--lamp);box-shadow:inset 0 -34px 0 #e59a2e}.in i:last-child{flex:0 0 34%;background:#fff0c2;box-shadow:inset 0 0 0 5px #6b4a24}
-.off .sign{background:#6d6a65;color:#fff}
-.off .in{background:repeating-linear-gradient(#a7a49d 0 9px,#8b8882 9px 12px);align-items:center;justify-content:center}
-.note{background:#fffdf5;color:var(--ink);padding:9px 12px 7px;text-align:center;font:400 19px/1.15 "Do Hyeon";transform:rotate(var(--r));box-shadow:0 3px 0 #55524d}
-.note small{display:block;white-space:nowrap;font:500 13px/1.3 "Gothic A1"}
-.shop:hover .sign{filter:brightness(1.12)}.shop:hover .note{transform:rotate(0) translateY(-3px)}
-.road{height:34px;background:#3a3733}
-section{padding:56px 0}section+section{padding-top:8px}
-h2{font-size:clamp(28px,3.4vw,40px)}
-.week{margin-top:8px;color:#5a554b}
-.list{list-style:none;padding:0;margin-top:20px}
-.list>li{display:grid;grid-template-columns:150px 1.1fr 1fr;gap:8px 32px;padding:22px 0;border-top:2px solid var(--ink)}
-.when strong{display:block;font:400 25px/1.2 "Do Hyeon";color:var(--red)}.list time{font-size:15px;color:#5a554b}.list h3 a{text-decoration:none}.list h3 a:hover{color:var(--red)}.list blockquote{margin:12px 0 10px;font-size:18px}.list cite{display:block;font-style:normal;font-size:15px;color:#5a554b}.list p b{font-weight:500}
-.list h3{font:400 26px/1.2 "Do Hyeon"}.list p{margin-top:4px}
-.list .go{background:#fff;padding:14px 16px;border:2px solid var(--ink);align-self:start}.why{font-size:15px;color:#5a554b}.act .btn{background:var(--ink);color:#fff;text-decoration:none;padding:0 20px;margin-top:8px}.act .btn:hover{background:var(--red);color:#fff}
-.go b{font:400 21px/1.2 "Do Hyeon";display:block}
-.act{display:flex;flex-wrap:wrap;gap:0 18px}.act a{min-height:44px;display:inline-flex;align-items:center;font-weight:500}
-.list>li:target{background:#ffe9ad;box-shadow:-16px 0 #ffe9ad,16px 0 #ffe9ad}
-textarea{width:100%;min-height:150px;margin-top:16px;font:inherit;padding:14px;border:2px solid var(--ink);background:#fff;border-radius:0;resize:vertical}
-#got{margin-top:14px;min-height:56px;font-size:19px}#got b{color:var(--red)}
-.reg{margin-top:20px}.reg div{display:grid;grid-template-columns:110px 1fr;padding:10px 0;border-top:1px solid #b9b19c}.reg h3{font:400 21px/44px "Do Hyeon"}
-.reg p{display:flex;flex-wrap:wrap;gap:0 22px}.reg a{min-height:44px;display:inline-flex;align-items:center}.reg a:hover,.act a:hover{color:var(--red)}
-.old{background:var(--red);color:#fff;padding:12px 0;display:none}
-footer{padding:32px 0 56px;border-top:2px solid var(--ink);font-size:15px}footer p{max-width:52em;margin-top:6px}
-@media(max-width:760px){.street li:not(:has(.off)):nth-child(n+7){display:none}.when strong{white-space:nowrap}.list time br{display:none}.night .bar span{gap:16px}.say{grid-template-columns:1fr;padding:8px 0 28px}.street{row-gap:18px}.street li{flex-basis:calc(var(--b)*.66);border-bottom-width:8px}.shop{height:calc(var(--h)*.68)}.sign{font-size:16px;min-height:46px;padding:7px 5px 5px}.in{margin:8px 8px 0;gap:5px}.in i{box-shadow:inset 0 -20px 0 #e59a2e}.in i:last-child{box-shadow:inset 0 0 0 3px #6b4a24}.note{padding:6px 5px 4px;font-size:17px}.note small{font-size:12px}.when{display:flex;gap:10px;align-items:baseline}.list>li{grid-template-columns:1fr;gap:6px}.reg div{grid-template-columns:1fr}.reg h3{line-height:1.4}section{padding:40px 0}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-@media(prefers-reduced-motion:no-preference){.note,.sign{transition:.15s}}
+.street {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  row-gap: 26px;
+  list-style: none;
+  padding: 0;
+}
+.street li {
+  flex: var(--g) 1 var(--b);
+  min-width: 0;
+  border-bottom: 12px solid #5d5850;
+}
+.shop {
+  display: flex;
+  flex-direction: column;
+  height: var(--h);
+  text-decoration: none;
+  color: #fff;
+  background: var(--wall);
+  position: relative;
+}
+.sign {
+  background: var(--sg);
+  color: var(--sc);
+  font: 400 clamp(17px, 1.7vw, 23px)/1.15 'Do Hyeon';
+  padding: 10px 10px 8px;
+  text-align: center;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.in {
+  flex: 1;
+  margin: 12px 12px 0;
+  display: flex;
+  gap: 8px;
+}
+.in i {
+  flex: 1;
+  background: var(--lamp);
+  box-shadow: inset 0 -34px 0 #e59a2e;
+}
+.in i:last-child {
+  flex: 0 0 34%;
+  background: #fff0c2;
+  box-shadow: inset 0 0 0 5px #6b4a24;
+}
+.off .sign {
+  background: #6d6a65;
+  color: #fff;
+}
+.off .in {
+  background: repeating-linear-gradient(#a7a49d 0 9px, #8b8882 9px 12px);
+  align-items: center;
+  justify-content: center;
+}
+.note {
+  background: #fffdf5;
+  color: var(--ink);
+  padding: 9px 12px 7px;
+  text-align: center;
+  font: 400 19px/1.15 'Do Hyeon';
+  transform: rotate(var(--r));
+  box-shadow: 0 3px 0 #55524d;
+}
+.note small {
+  display: block;
+  white-space: nowrap;
+  font: 500 13px/1.3 'Gothic A1';
+}
+.shop:hover .sign {
+  filter: brightness(1.12);
+}
+.shop:hover .note {
+  transform: rotate(0) translateY(-3px);
+}
+.road {
+  height: 34px;
+  background: #3a3733;
+}
+section {
+  padding: 56px 0;
+}
+section + section {
+  padding-top: 8px;
+}
+h2 {
+  font-size: clamp(28px, 3.4vw, 40px);
+}
+.week {
+  margin-top: 8px;
+  color: #5a554b;
+}
+.list {
+  list-style: none;
+  padding: 0;
+  margin-top: 20px;
+}
+.list > li {
+  display: grid;
+  grid-template-columns: 150px 1.1fr 1fr;
+  gap: 8px 32px;
+  padding: 22px 0;
+  border-top: 2px solid var(--ink);
+}
+.when strong {
+  display: block;
+  font: 400 25px/1.2 'Do Hyeon';
+  color: var(--red);
+}
+.list time {
+  font-size: 15px;
+  color: #5a554b;
+}
+.list h3 a {
+  text-decoration: none;
+}
+.list h3 a:hover {
+  color: var(--red);
+}
+.list blockquote {
+  margin: 12px 0 10px;
+  font-size: 18px;
+}
+.list cite {
+  display: block;
+  font-style: normal;
+  font-size: 15px;
+  color: #5a554b;
+}
+.list p b {
+  font-weight: 500;
+}
+.list .sure {
+  font-size: 15px;
+  color: #5a554b;
+}
+.list h3 {
+  font: 400 26px/1.2 'Do Hyeon';
+}
+.list p {
+  margin-top: 4px;
+}
+.list .go {
+  background: #fff;
+  padding: 14px 16px;
+  border: 2px solid var(--ink);
+  align-self: start;
+}
+.why {
+  font-size: 15px;
+  color: #5a554b;
+}
+.act .btn {
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+  padding: 0 20px;
+  margin-top: 8px;
+}
+.act .btn:hover {
+  background: var(--red);
+  color: #fff;
+}
+.go b {
+  font: 400 21px/1.2 'Do Hyeon';
+  display: block;
+}
+.act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.act a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 500;
+}
+.list > li:target {
+  background: #ffe9ad;
+  box-shadow:
+    -16px 0 #ffe9ad,
+    16px 0 #ffe9ad;
+}
+textarea {
+  width: 100%;
+  min-height: 150px;
+  margin-top: 16px;
+  font: inherit;
+  padding: 14px;
+  border: 2px solid var(--ink);
+  background: #fff;
+  border-radius: 0;
+  resize: vertical;
+}
+#got {
+  margin-top: 14px;
+  min-height: 56px;
+  font-size: 19px;
+}
+#got b {
+  color: var(--red);
+}
+.reg {
+  margin-top: 20px;
+}
+.reg div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  padding: 10px 0;
+  border-top: 1px solid #b9b19c;
+}
+.reg h3 {
+  font: 400 21px/44px 'Do Hyeon';
+}
+.reg p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.reg a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.reg a:hover,
+.act a:hover {
+  color: var(--red);
+}
+.old {
+  background: var(--red);
+  color: #fff;
+  padding: 12px 0;
+  display: none;
+}
+footer {
+  padding: 32px 0 56px;
+  border-top: 2px solid var(--ink);
+  font-size: 15px;
+}
+footer p {
+  max-width: 52em;
+  margin-top: 6px;
+}
+@media (max-width: 760px) {
+  .street li:not(:has(.off)):nth-child(n + 7) {
+    display: none;
+  }
+  .when strong {
+    white-space: nowrap;
+  }
+  .list time br {
+    display: none;
+  }
+  .night .bar span {
+    gap: 16px;
+  }
+  .say {
+    grid-template-columns: 1fr;
+    padding: 8px 0 28px;
+  }
+  .street {
+    row-gap: 18px;
+  }
+  .street li {
+    flex-basis: calc(var(--b) * 0.66);
+    border-bottom-width: 8px;
+  }
+  .shop {
+    height: calc(var(--h) * 0.68);
+  }
+  .sign {
+    font-size: 16px;
+    min-height: 46px;
+    padding: 7px 5px 5px;
+  }
+  .in {
+    margin: 8px 8px 0;
+    gap: 5px;
+  }
+  .in i {
+    box-shadow: inset 0 -20px 0 #e59a2e;
+  }
+  .in i:last-child {
+    box-shadow: inset 0 0 0 3px #6b4a24;
+  }
+  .note {
+    padding: 6px 5px 4px;
+    font-size: 17px;
+  }
+  .note small {
+    font-size: 12px;
+  }
+  .when {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .list > li {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .reg div {
+    grid-template-columns: 1fr;
+  }
+  .reg h3 {
+    line-height: 1.4;
+  }
+  section {
+    padding: 40px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .note,
+  .sign {
+    transition: 0.15s;
+  }
+}

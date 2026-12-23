@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
+    "test": "node --test",
     "update": "node --env-file=.env update.mjs",
     "build": "node --env-file=.env build.mjs && node --env-file=.env og.mjs"
   },

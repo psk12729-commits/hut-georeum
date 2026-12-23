@@ -1,31 +1,143 @@
-// match.mjs 가 찾은 폐업 후보를 한 번 더 거른다. AI가 말한 위치·전국 동명 수·같은 자리 재신고·업종을 본다.
-import fs from 'fs';import rl from 'readline';
-const M=JSON.parse(fs.readFileSync('data/match1.json')),F=JSON.parse(fs.readFileSync('data/food.json'));
-const nz=s=>s.normalize('NFC').toLowerCase().replace(/[\s·.,'’"&\-_/!:+~()\[\]]/g,''),split=l=>{const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o};
-const road=a=>(a.match(/[가-힣0-9]+(?:로|길) ?\d+(?:-\d+)?/)||[''])[0].replace(/\s/g,''),sgg=a=>a.split(' ').slice(0,2).join(' '),dongs=a=>a.match(/[가-힣]+\d*(?:동|읍|면|가)(?=[\s,)\d]|$)/g)||[];
-const C=M.shops.filter(s=>s.st==='shut'),core=s=>nz(s.name.replace(/\s*\(.*?\)/g,'').replace(/\s+\S*점$/,'')),sido=a=>a.split(' ')[0],key=s=>sgg(s.addr)+'|'+road(s.addr),at=new Map,nmc=new Map,dg=new Map;
-for(const s of C){s.same=[];s.nat=0;s.moved='';s.core=core(s);(at.get(key(s))||at.set(key(s),[]).get(key(s))).push(s);const k=nz(s.nm);(nmc.get(k)||nmc.set(k,[]).get(k)).push(s);dg.set(sgg(s.addr),new Set)}
-for(const f of fs.readdirSync('data/license').filter(f=>f.endsWith('.csv'))){let H;for await(const l of rl.createInterface({input:fs.createReadStream('data/license/'+f).pipe(new (await import('stream')).Transform({transform(c,e,n){this.d??=new TextDecoder('euc-kr');n(null,this.d.decode(c,{stream:true}))}}))})){
- const c=split(l);if(!H){H=Object.fromEntries(c.map((x,i)=>[x.replace(/^\ufeff/,''),i]));continue}if(c.length<H['지번주소'])continue;
- const nm=nz(c[H['사업장명']]),a=c[H['도로명주소']],j=c[H['지번주소']],op=c[H['영업상태명']].startsWith('영업');
- for(const s of nmc.get(nm)||[]){s.nat++;if(c[H['폐업일자']]===s.d&&c[H['인허가일자']]===s.from){s.jib=j;s.kind=c[H['업태구분명']]}}
- // 옮긴 집: 같은 이름·같은 인허가일로 영업 중이거나, 같은 시군구에 본이름이 영업 중이거나, 폐업 무렵 같은 시도에 같은 이름이 새로 생김
- if(op)for(const s of C)if(!s.moved&&s.core.length>=3&&nm.startsWith(s.core)){const from=c[H['인허가일자']],A=a||j,gap=(Date.parse(from)-Date.parse(s.d))/864e5;if(nm===nz(s.nm)&&from===s.from||s.core.length>=4&&sgg(A)===sgg(s.addr)||sido(A)===sido(s.addr)&&gap>-240&&gap<240)s.moved=c[H['사업장명']]+' '+A.slice(0,30)+' '+from}
- const g=dg.get(sgg(a||j));if(g)for(const d of dongs(j))g.add(d);
- if(op)for(const s of at.get(sgg(a)+'|'+road(a))||[])s.same.push({nm:c[H['사업장명']],from:c[H['인허가일자']],a})}}
-const unit=a=>(a.match(/(\d+)호/)||[])[1],floor=a=>(a.match(/(?:지상|지하|지)?\d+층/)||[])[0];
-// 이름에 두 글자 넘게 겹치는 말이 있으면 간판만 바꾼 같은 집일 수 있어 뺀다
-const like=(a,b)=>{const c=s=>nz(s.replace(/\s\S+점$/,'')).replace(/카페|커피|cafe|coffee|식당/g,''),x=c(a),y=c(b);for(let i=0;i<x.length-1;i++)if(y.includes(x.substr(i,2)))return true;return false};
-// 사람이 읽고 뺀 집: 답변이 다른 지점을 가리킴
-const SKIP={'어스피스':'답변은 중앙동 야외 테라스를 가리킴','우리동네소금빵':'답변은 송도유원지를 가리킴','풍뉴가':'같은 자리 풍류 소제가 이름만 바꾼 집일 수 있음','유쿄니':'다른 지점을 가리킴'};
-const why={};for(const s of C){const say=[];for(const f of F)if(f.region===s.region)for(const r of f.responses)for(const e of r.entities)if(e.name===s.name){const b=nz(s.name.replace(/\s*\(.*?\)/g,'')),L=r.response_text.split('\n'),i=L.findIndex(x=>nz(x.replace(/\*/g,'')).includes(b));if(i>=0){const bare=nz(L[i].replace(/\*/g,'')).length<b.length+6,nx=L.slice(i+1,i+3).find(x=>x.trim());if(bare&&nx&&!/\*\*/.test(nx.slice(0,12)))L[i]+=': '+nx.replace(/^[\s*•-]+/,'')};if(i>=0)say.push({m:r.model_id,t:L[i].replace(/\*\*|^#+ /g,'').replace(/^\s*(?:[-*•]|\d+\.)\s+/,'').replace(/\[강조 표시 (?:시작|끝)\]/g,'').trim(),n:L.slice(i,i+4).join(' ')})}
- s.say=say;const full=s.addr+' '+(s.jib||''),txt=say.map(x=>x.t+' '+x.n.split(/\*\*/).slice(0,3).join(' ')).join(' ')+' '+s.name,said=[...(dg.get(sgg(s.addr))||[])].filter(d=>d.length>2&&say.some(x=>x.t.includes(d)||/[읍면]$/.test(d)&&d.length>2&&new RegExp('[(\\s]'+d.slice(0,-1)+'[)\\s,]').test(x.t))||s.name.includes(d)),own=dongs(full).concat((full.match(/[가-힣]+(?:로|길)/g)||[]).filter(x=>x.length>2)),hit=own.some(d=>txt.includes(d)||d.length>3&&txt.includes(d.replace(/\d*(동|읍|면|가)$/,'')))||txt.replace(/\s/g,'').includes(road(s.addr)),pa=(s.name.match(/\((.*?)\)/)||[])[1]||'';
- const days=x=>(Date.parse(x.from)-Date.parse(s.d))/864e5,here=s.same.filter(x=>days(x)>-120&&(unit(x.a)&&unit(s.addr)?unit(x.a)===unit(s.addr):!floor(x.a)||!floor(s.addr)||floor(x.a)===floor(s.addr))),re=here.filter(x=>like(s.nm,x.nm)),roads=say.flatMap(x=>x.t.match(/[가-힣]+\d*(?:번?[가-힣]?길|로|길)(?:\d+번길)? ?\d+(?:-\d+)?/g)||[]).filter(x=>!/^도보로/.test(x)).map(x=>x.replace(/\s/g,''));s.now=here.length===1&&!re.length?here[0].nm:'';
- const cafe=s.q.every(q=>q.startsWith('places-cafes')),bad=cafe&&/한식|일식|중국식|호프|소주방|식육|횟집|뷔페|김밥|분식|탕류/.test(s.kind||'')||/일식|횟집/.test(s.kind)&&/western|chinese|korean/.test(s.q[0])||/중국식/.test(s.kind)&&/western|japanese|korean/.test(s.q[0]);
- s.hit=hit;s.nowFrom=s.now?here[0].from:'';const x=s.moved?'옮긴 듯함 '+s.moved:roads.length&&!roads.some(r=>nz(full).includes(nz(r)))?'주소가 다름 '+roads[0]:SKIP[s.name]?SKIP[s.name]:s.nat>5&&!roads.length?'흔한 이름 '+s.nat:said.length&&!said.some(d=>full.includes(d))?'위치가 다름':pa&&!/본점|카페|^[A-Za-z ]+$/.test(pa)&&!pa.replace(/(점|동)$/,'').split(/[\s,]+/).some(p=>full.includes(p.replace(/(점|동)$/,''))||s.nm.includes(p.replace(/점$/,'')))?'지점이 다름':re.length?'같은 자리 재신고: '+re.map(x=>x.nm+' '+x.from):bad?'업종이 다름 '+s.kind:!say.length?'본문에서 못 찾음':!hit&&s.nat>2?'흔한 이름 '+s.nat:'';
- if(x){s.st='unknown';(why[x.split(/[ :]/)[0]+(x[0]==='같'?'재신고':'')]??=[]).push(s.name+'('+x+')')}}
-// 이름마다의 결과도 거른 뒤 값으로 맞춘다
-for(const s of C)if(s.st!=='shut'){const n=M.names.find(n=>n[0]===s.region&&n[1]===s.name);if(n)n[2]=0}
-M.shut=C.filter(s=>s.st==='shut').length;for(const s of C){delete s.same;delete s.moved;delete s.core;s.ms=[...new Set(s.say.map(x=>x.m))];if(s.st==='shut'){const b=nz(s.name.replace(/\s*\(.*?\)/g,'')),c=s.say.map(x=>({m:x.m,t:(x.t.split(/(?<=[.요다])\s+(?=[가-힣A-Z])/).find(y=>nz(y).includes(b)&&nz(y).length>b.length+8)||x.t).replace(/\(?\[[^\]]*\]\([^)]*\)?\)?|\(네이버 블로그[^)]*\)/g,'').replace(/\(?https?:\S+/g,'').replace(/\s+/g,' ').trim()})).sort((p,q)=>(q.t.length>b.length+12)-(p.t.length>b.length+12))[0];s.quote=c}delete s.say}M.shops=M.shops.filter(s=>s.st!=='unknown');fs.writeFileSync('data/match.json',JSON.stringify(M));
-for(const k in why)console.log('\n'+why[k].length,why[k].join(', '));
-console.log('\n남음',M.shut,'위치까지 맞음',C.filter(s=>s.st==='shut'&&s.hit).length);for(const s of C.filter(s=>s.st==='shut'))console.log([s.hit?'O':'-',s.nat,s.name,s.kind,s.d,s.addr.slice(0,45),s.now&&'지금: '+s.now,s.quote.m,s.quote.t.slice(0,140)].join(' | '));
+// match.mjs 가 찾은 폐업 후보에 근거를 모으고 rules.mjs 의 규칙으로 다시 거른다.
+import fs from 'fs';
+import { licenseRows, normalizeAll, withoutParens } from './lib.mjs';
+import { districtOf, dongsOf, isSameSpot, looksMoved, rejectReason, roadOf, similarNames } from './rules.mjs';
+
+const result = JSON.parse(fs.readFileSync('data/match1.json'));
+const answers = JSON.parse(fs.readFileSync('data/food.json'));
+const candidates = result.shops.filter((s) => s.st === 'shut');
+const pushTo = (map, key, value) => (map.has(key) ? map.get(key).push(value) : map.set(key, [value]));
+
+// ── 1. 인허가 기록을 다시 훑어 옮긴 집, 같은 자리의 새 가게, 전국 동명 수를 모은다
+const spotOf = (address) => `${districtOf(address)}|${roadOf(address)}`;
+const bySpot = new Map();
+const byRecordName = new Map();
+const dongsByDistrict = new Map();
+for (const shop of candidates) {
+  Object.assign(shop, { nat: 0, moved: false, jib: '', kind: '', sameRoad: [] });
+  pushTo(bySpot, spotOf(shop.addr), shop);
+  pushTo(byRecordName, normalizeAll(shop.nm), shop);
+  dongsByDistrict.set(districtOf(shop.addr), new Set());
+}
+for await (const row of licenseRows()) {
+  for (const shop of byRecordName.get(normalizeAll(row.name)) || []) {
+    shop.nat++;
+    if (row.closedAt === shop.d && row.licensedAt === shop.from)
+      Object.assign(shop, { jib: row.jibun, kind: row.kind });
+  }
+  const dongs = dongsByDistrict.get(districtOf(row.road || row.jibun));
+  if (dongs) for (const dong of dongsOf(row.jibun)) dongs.add(dong);
+  if (!row.open) continue;
+  for (const shop of candidates) if (!shop.moved && looksMoved(shop, row)) shop.moved = true;
+  for (const shop of bySpot.get(spotOf(row.road)) || [])
+    shop.sameRoad.push({ nm: row.name, from: row.licensedAt, a: row.road });
+}
+
+// ── 2. AI 답변에서 그 가게를 말한 줄을 찾는다
+const stripMarkup = (line) =>
+  line
+    .replace(/\*\*|^#+ /g, '')
+    .replace(/^\s*(?:[-*•]|\d+\.)\s+/, '')
+    .replace(/\[강조 표시 (?:시작|끝)\]/g, '')
+    .trim();
+
+function findMention(text, name) {
+  const lines = text.split('\n');
+  const plain = (line) => normalizeAll(line.replace(/\*/g, ''));
+  const at = lines.findIndex((line) => plain(line).includes(name));
+  if (at < 0) return null;
+  // 이름만 있는 제목 줄이면 바로 아래 설명을 붙인다
+  const next = lines.slice(at + 1, at + 3).find((line) => line.trim());
+  if (plain(lines[at]).length < name.length + 6 && next && !/\*\*/.test(next.slice(0, 12)))
+    lines[at] += ': ' + next.replace(/^[\s*•-]+/, '');
+  return { line: stripMarkup(lines[at]), around: lines.slice(at, at + 4).join(' ') };
+}
+
+function mentionsOf(shop) {
+  const name = normalizeAll(withoutParens(shop.name));
+  return answers
+    .filter((a) => a.region === shop.region)
+    .flatMap((a) => a.responses)
+    .filter((r) => r.entities.some((e) => e.name === shop.name))
+    .map((r) => ({ model: r.model_id, ...findMention(r.response_text, name) }))
+    .filter((m) => m.line);
+}
+
+// ── 3. AI가 말한 위치와 신고 주소를 견줄 근거를 만든다
+const ROAD_IN_TEXT = /[가-힣]+\d*(?:번?[가-힣]?길|로|길)(?:\d+번길)? ?\d+(?:-\d+)?/g;
+
+function addLocationEvidence(shop) {
+  shop.fullAddress = `${shop.addr} ${shop.jib}`;
+  const text =
+    shop.mentions.map((m) => `${m.line} ${m.around.split('**').slice(0, 3).join(' ')}`).join(' ') + ' ' + shop.name;
+
+  shop.saidRoads = shop.mentions
+    .flatMap((m) => m.line.match(ROAD_IN_TEXT) || [])
+    .filter((road) => !road.startsWith('도보로'))
+    .map((road) => road.replace(/\s/g, ''));
+
+  const saysDong = (dong) =>
+    shop.name.includes(dong) ||
+    shop.mentions.some(
+      ({ line }) =>
+        line.includes(dong) || (/[읍면]$/.test(dong) && new RegExp(`[(\\s]${dong.slice(0, -1)}[)\\s,]`).test(line)),
+    );
+  shop.saidDongs = [...dongsByDistrict.get(districtOf(shop.addr))].filter((d) => d.length > 2 && saysDong(d));
+
+  const ownPlaces = [
+    ...dongsOf(shop.fullAddress),
+    ...(shop.fullAddress.match(/[가-힣]+\d*(?:로|길)/g) || []).filter((road) => road.length > 2),
+  ];
+  const bareDong = (place) => place.replace(/\d*(동|읍|면|가)$/, '');
+  shop.hit =
+    ownPlaces.some((p) => text.includes(p) || (p.length > 3 && text.includes(bareDong(p)))) ||
+    text.replace(/\s/g, '').includes(roadOf(shop.addr));
+
+  const here = shop.sameRoad.filter((other) => isSameSpot(shop, other));
+  shop.reopened = here.filter((other) => similarNames(shop.nm, other.nm));
+  const replacement = here.length === 1 && !shop.reopened.length ? here[0] : null;
+  shop.now = replacement?.nm || '';
+  shop.nowFrom = replacement?.from || '';
+}
+
+/** 화면에 실을 한 문장. 가게 설명이 있는 답을 먼저 고른다. */
+function pickQuote(shop) {
+  const name = normalizeAll(withoutParens(shop.name));
+  const quotes = shop.mentions.map(({ model, line }) => {
+    const sentences = line.split(/(?<=[.요다])\s+(?=[가-힣A-Z])/);
+    const best = sentences.find((s) => normalizeAll(s).includes(name) && normalizeAll(s).length > name.length + 8);
+    const t = (best || line)
+      .replace(/\(?\[[^\]]*\]\([^)]*\)?\)?|\(네이버 블로그[^)]*\)/g, '')
+      .replace(/\(?https?:\S+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { m: model, t };
+  });
+  return quotes.find((quote) => quote.t.length > name.length + 12) || quotes[0];
+}
+
+// ── 4. 거르고 저장한다
+const removed = {};
+for (const shop of candidates) {
+  shop.mentions = mentionsOf(shop);
+  addLocationEvidence(shop);
+  const reason = rejectReason(shop);
+  if (reason) {
+    shop.st = 'unknown';
+    (removed[reason] ??= []).push(shop.name);
+    const entry = result.names.find(([region, name]) => region === shop.region && name === shop.name);
+    if (entry) entry[2] = 0;
+  } else {
+    shop.ms = [...new Set(shop.mentions.map((m) => m.model))];
+    shop.quote = pickQuote(shop);
+  }
+  for (const key of ['sameRoad', 'moved', 'mentions', 'saidRoads', 'saidDongs', 'reopened', 'fullAddress'])
+    delete shop[key];
+}
+result.shops = result.shops.filter((s) => s.st !== 'unknown');
+const shut = result.shops.filter((s) => s.st === 'shut');
+result.shut = shut.length;
+fs.writeFileSync('data/match.json', JSON.stringify(result));
+
+for (const [reason, names] of Object.entries(removed)) console.log(`${reason} ${names.length}: ${names.join(', ')}`);
+console.log(`\n남은 집 ${shut.length}, AI가 말한 위치까지 맞은 집 ${shut.filter((s) => s.hit).length}`);

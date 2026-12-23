@@ -1,47 +1,60 @@
 // data/match.json 으로 정적 페이지를 만든다. SITE=https://주소 node build.mjs
 import fs from 'fs';
-const M=JSON.parse(fs.readFileSync('data/match.json')),R=JSON.parse(fs.readFileSync('data/regions.json')).regions,F=JSON.parse(fs.readFileSync('data/food.json'));
-const SITE=(process.env.SITE||'').replace(/\/$/,''),e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),by=Object.fromEntries(R.map(r=>[r.slug,r])),id=Object.fromEntries(R.map(r=>[r.id,r]));
-const Q=Object.fromEntries(F.map(f=>[f.question.slug,f.question.text])),slugs=[...new Set(F.map(f=>f.region))];
-const label=s=>F.find(f=>f.region===s).question.text.replace(/\s*(카페|중식|일식|한식|양식).*$/,''),dot=d=>d.replace(/-/g,'. ')+'.',clean=n=>n.replace(/\s*\((카페|장소|식당)\)\s*$/,'');
-const hash=s=>[...s].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7),q=encodeURIComponent;
-const SG=[['#a63a24','#fff'],['#f3ead2','#2b2015'],['#1f5a46','#fff'],['#e8b330','#2b2015'],['#274b73','#fff'],['#7c2f3f','#fff'],['#dfe3dc','#1d1b18']],WALL=['#4b4038','#554a3f','#3f3b36','#5c4a3c','#46423f'];
-const front=(s,href)=>{const h=hash(s.name),c=SG[h%7],n=clean(s.name).replace(/\s*\(.*\)/,''),w=Math.max(118,Math.min(250,60+n.length*15));
- return`<li style="--g:${w};--b:${w}px"><a class="shop${s.st==='shut'?' off':''}" href="${href}" style="--h:${190+h%5*17}px;--wall:${WALL[h%5]};--sg:${c[0]};--sc:${c[1]}"><span class="sign">${e(n)}</span>${s.st==='shut'?`<span class="in"><span class="note" style="--r:${h%7-3}deg">폐업<small>${dot(s.d.slice(2))}</small></span></span>`:'<span class="in"><i></i><i></i></span>'}</a></li>`};
-// 같은 허가를 두 이름으로 부른 답은 한 집으로 센다
-M.shops=M.shops.filter((s,i,A)=>s.st!=='shut'||A.findIndex(o=>o.st==='shut'&&o.region===s.region&&o.d===s.d&&o.addr===s.addr)===i);
-for(const s of M.shops)if(s.st==='shut'&&/호점\)?$/.test(s.nm))s.name=s.nm.replace(/\((.*)\)/,' $1');
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),kind=s=>s.q[0].split('--')[0];
-const FOOD=['삼겹|갈비|한우|고기구이|목살|스테이크','두부','국밥|순대|곰탕|설렁탕','한정식|한상|정식','백반|가정식|들밥|쌀밥','짬뽕|짜장|탕수육','딤섬','마라|훠궈|양꼬치','스시|초밥|오마카세|사시미|회 ','라멘|라면','돈카츠|돈까스|텐동|덴푸라','덮밥|소바|우동','이자카야|사케|선술집','파스타|리조또','피자|화덕','브런치|샌드위치','빵|베이커리|크루아상','케이크|디저트|푸딩|젤라또|빙수','핸드드립|로스터|스페셜티|원두','전망|뷰|노을|일몰'].map(x=>new RegExp(x));
-const sayOf=(()=>{const m=new Map;for(const f of F)for(const r of f.responses){const L=r.response_text.split('\n').map(t=>[t.replace(/[\s*()]/g,''),t]);for(const e of r.entities){const k=f.region+'|'+e.name,b=e.name.replace(/\s*\(.*?\)/g,'').replace(/\s/g,''),h=L.find(x=>x[0].includes(b));if(h){const t=h[1].replace(/\*\*|^#+ /g,'').replace(/^\s*(?:[-*•]|\d+\.)\s+/,'').replace(/\(?\[[^\]]*\]\([^)]*\)?\)?/g,'').replace(/\s+/g,' ').trim(),o=m.get(k);if(!o||t.startsWith(e.name.slice(0,3))&&t.length>o.t.length)m.set(k,{m:r.model_id,t})}}}return s=>m.get(s.region+'|'+s.name)||{t:''}})();
-const taste=s=>{const t=s.name+' '+(s.quote?.t||'')+' '+sayOf(s).t;return FOOD.map((r,i)=>r.test(t)?i:-1).filter(i=>i>=0)};
-const near=s=>{if(!s.x)return null;const T=taste(s);return M.shops.filter(o=>o.st==='open'&&o.region===s.region&&o.x&&kind(o)===kind(s)&&dist(o,s)<3000&&o.nm!==s.now).map(o=>({o,k:taste(o).filter(i=>T.includes(i)).length,d:dist(o,s)})).sort((a,b)=>(b.k>0)-(a.k>0)||a.d-b.d)[0]?.o||null};
-const key=s=>'s'+hash(s.name+s.addr).toString(36),shutOf=r=>M.shops.filter(s=>s.st==='shut'&&s.region===r).sort((a,b)=>b.d.localeCompare(a.d));
-const m=d=>d<15?'같은 건물':d<1000?Math.max(10,Math.round(d/10)*10)+'m 거리':(d/1000).toFixed(1)+'km 거리',ask=s=>s.q.map(x=>`<a href="https://www.genrank.com/ko-kr/q/${x}">“${e(Q[x])}” GenRank.com 답변</a>`).join('');
-const MN=Object.fromEntries(F.flatMap(f=>f.models).map(m=>[m.model_id,m.name])),cut=t=>(t=t.replace(/\*/g,'').replace(/\s+([.,])/g,'$1').replace(/^\s*\|\s*|\s*\|\s*$/g,'').replace(/\s*\|\s*/g,', ')).length>95?t.slice(0,93).replace(/\s\S*$/,'')+' …':t;
-const said=s=>nzq(s.quote.t).length>nzq(clean(s.name)).length+14?`<blockquote>“${e(cut(s.quote.t))}”<cite>${e(MN[s.quote.m]||s.quote.m)}의 이번 주 답변</cite></blockquote>`:`<p>${e(MN[s.quote.m]||s.quote.m)}가 이번 주 답변에서 이름을 댔습니다.</p>`.replace(/([^가-힣])가 이번/,'$1 모델이 이번');const nzq=t=>t.replace(/[\s()]/g,'');
-const ago=d=>{const n=Math.floor((Date.parse(M.maxUpd.slice(0,10))-Date.parse(d))/864e5),y=Math.floor(n/365.25),mo=Math.floor(n%365.25/30.5);return n<31?n+'일 전':y?y+'년'+(mo?' '+mo+'개월':'')+' 전':mo+'개월 전'};
-const pg=s=>s.region+'/'+q(clean(s.name).replace(/[\s()/]+/g,'-').replace(/-$/,''))+'/',KIND={'places-cafes':'카페','places-dining-chinese':'중식집','places-dining-japanese':'일식집','places-dining-korean':'한식집','places-dining-western':'양식집'};
-const nowp=s=>{if(!s.now)return'';const n=Math.round((Date.parse(s.nowFrom)-Date.parse(s.d))/864e5);return`<p>같은 자리에 ${n>=0&&n<=10?(n?n+'일 뒤':'같은 날')+' 새로':'지금'} 신고된 가게: <b>${e(s.now)}</b></p>`};
-const alt=s=>{const o=near(s);if(!o)return`<div class="go">3km 안에서 대신 권할 ${KIND[kind(s)]}을 찾지 못했습니다.<p class="act"><a href="https://www.genrank.com/ko-kr/q/${s.q[0]}">같은 질문의 다른 답 GenRank.com</a></p></div>`;const y=sayOf(o);return`<div class="go"><span>대신 갈 ${KIND[kind(s)]}, ${m(dist(o,s))}</span><b>${e(clean(o.name))}</b><p>${e(o.addr)}</p>${nzq(y.t).length>nzq(o.name).length+16?`<p class="why">“${e(cut(y.t))}” ${e(MN[y.m])}</p>`:''}<p class="act"><a class="btn" href="https://map.naver.com/p/search/${q(clean(o.name).replace(/\(.*\)/,'')+' '+o.addr.split(/[,(]/)[0])}">길찾기</a></p></div>`};
-const body1=(s)=>`<p>${e(s.addr)}</p>${said(s)}${s.ms.length>1?`<p>AI ${s.ms.length}곳이 이번 주에 이 집을 말했습니다.</p>`:''}${nowp(s)}<p class="act">${ask(s)}</p>`;
-const row=(s,up='')=>`<li id="${key(s)}"><p class="when"><strong>${ago(s.d)}</strong><time datetime="${s.d}">${dot(s.d)}<br>폐업 신고</time></p><div><h3><a href="${up}${pg(s)}">${e(clean(s.name))}</a></h3>${body1(s)}</div>${alt(s)}</li>`;
-const W=M.week.split('-').map(Number),week=`GenRank.com ${W[0]}년 ${W[1]}월 ${W[2]}일 주 측정, 인허가 기록 ${M.maxUpd.slice(0,10).split('-').map(Number).slice(1).join('월 ')}일 기준`;
-const sel=(up,cur)=>`<div><label for="r">오늘 갈 동네</label><select id="r"><option value="">동네 고르기</option>${slugs.map(s=>[label(s),s]).sort((a,b)=>a[0].localeCompare(b[0],'ko')).map(([l,s])=>`<option value="${up}${s}/"${s===cur?' selected':''}>${e(l)}</option>`).join('')}</select></div>`;
-const shell=(up,path,t,d,body,og)=>`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(t)}</title><meta name="description" content="${e(d)}"><link rel="canonical" href="${SITE}/${path}"><meta property="og:type" content="website"><meta property="og:locale" content="ko_KR"><meta property="og:title" content="${e(t)}"><meta property="og:description" content="${e(d)}"><meta property="og:url" content="${SITE}/${path}"><meta property="og:image" content="${SITE}/${og||'og/'+(path.replace('/','')||'home')}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#23211f"><link rel="icon" href="${up}icon.svg"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gothic+A1:wght@400;500&display=swap"><link rel="stylesheet" href="${up}style.css"></head><body><div class="old" data-w="${M.week}"><div class="w">새 측정을 아직 받지 못해 지난 기록을 보여 드립니다.</div></div>${body}<footer><div class="w"><p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a>, 행정안전부 <a href="https://www.data.go.kr/data/15096283/standard.do">지방행정 인허가 데이터</a>. ${week}.</p><p>같은 지역에 같은 이름의 영업 기록이 하나도 없고 2023년 뒤에 폐업 신고한 집만 골랐습니다. AI가 말한 동네와 신고 주소가 다르거나, 같은 자리에 비슷한 이름이 다시 신고된 집은 뺐습니다. 그래도 이름을 바꿔 옮긴 집은 틀릴 수 있으니 멀리 가신다면 전화로 확인하세요.</p></div></footer><script src="${up}app.js" defer></script></body></html>`;
-fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist/og',{recursive:true});for(const f of ['style.css','app.js','icon.svg'])fs.copyFileSync('src/'+f,'dist/'+f);
-const shut=M.shops.filter(s=>s.st==='shut').sort((a,b)=>b.d.localeCompare(a.d)),uniq=shut.filter((s,i)=>shut.findIndex(o=>o.d===s.d&&o.addr===s.addr)===i),mix=(c,o)=>{const r=[],k=Math.max(1,Math.round(o.length/(c.length||1)));let i=0;c.forEach(s=>{r.push(s,...o.slice(i,i+k));i+=k});return r.concat(o.slice(i))};
-const night=(up,h,cur,st)=>`<div class="night"><div class="w bar"><a href="${up||'./'}">헛걸음</a><span><a href="${up||'./'}#paste">받은 답 붙이기</a><a href="${up||'./'}#all">동네 전체</a></span></div><div class="w say"><h1>${h}</h1>${sel(up,cur)}</div><ul class="w street">${st}</ul><div class="road"></div></div>`;
-const homeOpen=uniq.slice(0,6).map(near).filter(Boolean);
-fs.writeFileSync('dist/index.html',shell('','','헛걸음: AI가 추천했는데 이미 폐업한 식당과 카페',`이번 주 AI가 추천한 전국 식당과 카페 중 ${uniq.length}곳은 폐업 신고가 끝난 집입니다. 출발 전에 동네를 골라 확인하세요.`,`<main>${night('',`AI가 가 보라던 집,<br><em>${uniq.length}곳</em>은 문 닫았습니다`,'',mix(uniq.slice(0,6),homeOpen).map(s=>front(s,s.st==='shut'?pg(s):s.region+'/')).join(''))}<div class="w"><section id="paste"><h2>AI한테 받은 답을 붙여 보세요</h2><textarea aria-label="AI에게 받은 맛집 답변" placeholder="강릉 순두부 맛집 알려 달라고 해서 받은 답을 통째로"></textarea><div id="got" aria-live="polite"></div></section><section><h2>문 닫은 지 가장 오래됐는데 아직 추천되는 집</h2><p class="week">이번 주 AI 답변에 나온 식당과 카페 ${M.total.toLocaleString()}곳을 전국 인허가 기록과 맞춰 봤습니다. ${M.open.toLocaleString()}곳은 영업 기록이 있고, ${uniq.length}곳은 폐업 신고가 끝났습니다. 나머지는 이름만으로 확인하지 못했습니다. ${week}.</p><ul class="list">${uniq.slice(-4).reverse().map(s=>row(s)).join('')}</ul></section><section><h2>이달 들어 닫은 집</h2><ul class="list">${uniq.filter(s=>s.d>=M.maxUpd.slice(0,7)).slice(0,6).map(s=>row(s)).join('')}</ul></section><section id="all"><h2>동네 전체</h2><div class="reg">${R.filter(r=>r.level==='sido').map(r=>{const c=slugs.filter(s=>{let x=by[s];while(x.parent_id)x=id[x.parent_id];return x.id===r.id});return c.length?`<div><h3>${e(label(c[0])===e(r.name_ko)?r.name_ko:r.name_ko.replace(/특별자치|특별|광역|통합/g,''))}</h3><p>${c.map(s=>`<a href="${s}/">${e(label(s))}${shutOf(s).length?` ${shutOf(s).length}곳`:''}</a>`).join('')}</p></div>`:''}).join('')}</div></section></div></main>`));
-const cnt=r=>{const n=M.names.filter(x=>x[0]===r),k=v=>n.filter(x=>x[2]===v).length;return`이번 주 AI가 말한 ${e(label(r))} 식당과 카페는 ${n.length}곳입니다. 영업 기록이 있는 집 ${k(1)}곳, 폐업 신고가 끝난 집 ${shutOf(r).length}곳, 이름만으로 확인하지 못한 집 ${k(0)}곳입니다.`};
-for(const r of slugs){const c=shutOf(r),l=label(r),o=M.shops.filter(s=>s.st==='open'&&s.region===r).sort((a,b)=>b.ai-a.ai||hash(a.name)-hash(b.name)).slice(0,Math.max(8,16-c.length));fs.mkdirSync('dist/'+r);
- fs.writeFileSync(`dist/${r}/index.html`,shell('../',r+'/',c.length?`${l}: AI가 추천했는데 폐업한 집 ${c.length}곳`:`${l}: AI 추천 식당과 카페 폐업 확인`,c.length?`${c.slice(0,3).map(s=>clean(s.name)).join(', ')}. AI가 이번 주에도 추천한 ${l} 가게지만 폐업 신고가 끝났습니다. 가까운 다른 집도 알려 드립니다.`:`이번 주 AI가 추천한 ${l} 식당과 카페에서는 폐업 신고한 집을 찾지 못했습니다.`,`<main>${night('../',c.length?`${e(l)}에서 <em>${c.length}곳</em>은<br>가지 마세요`:`${e(l)}에서는 폐업 신고를<br>찾지 못했습니다`,r,mix(c,o).map(s=>front(s,s.st==='shut'?'#'+key(s):`https://map.naver.com/p/search/${q(clean(s.name)+' '+s.addr.split(/[,(]/)[0])}`)).join(''))}<div class="w"><section>${c.length?`<h2>문 닫은 집과 대신 갈 집</h2><p>${cnt(r)}</p><p class="week">${week}</p><ul class="list">${c.map(s=>row(s,'../')).join('')}</ul>`:`<h2>확인한 것과 못 한 것</h2><p>${cnt(r)}</p><p class="week">${week}. 불 켜진 집을 누르면 지도가 열립니다.</p><p class="act">${[...new Set(F.filter(f=>f.region===r).map(f=>f.question.slug))].map(x=>`<a href="https://www.genrank.com/ko-kr/q/${x}">“${e(Q[x])}” GenRank.com 답변</a>`).join('')}</p>`}</section></div></main>`))}
-fs.writeFileSync('dist/404.html',shell('/','404','없는 주소입니다 | 헛걸음','주소가 바뀌었거나 이번 주 자료에 없는 동네입니다.',`<main>${night('/','이 골목은<br>없는 주소입니다','',uniq.slice(0,6).map(s=>front(s,'/'+pg(s))).join(''))}</main>`));
-for(const s of uniq){const p=pg(s),l=label(s.region),n=clean(s.name);fs.mkdirSync('dist/'+decodeURIComponent(p),{recursive:true});const ld={'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[['헛걸음',''],[l,s.region+'/'],[n,p]].map(([name,u],i)=>({'@type':'ListItem',position:i+1,name,item:SITE+'/'+u}))};
- fs.writeFileSync('dist/'+decodeURIComponent(p)+'index.html',shell('../../',p,`${n} 폐업: ${l}, ${dot(s.d)} 신고`,`${l} ${n}은(는) ${dot(s.d)} 폐업 신고가 끝났습니다. AI는 이번 주에도 이 집을 말했습니다. 가까운 다른 집을 알려 드립니다.`.replace('은(는)',(n.charCodeAt(n.length-1)-44032)%28>0?'은':'는'),`<main>${night('../../',`${e(n)},<br><em>${ago(s.d)}</em> 폐업했습니다`,s.region,mix([s],M.shops.filter(o=>o.st==='open'&&o.x&&s.x&&o.region===s.region).sort((a,b)=>dist(a,s)-dist(b,s)).slice(0,5)).map(o=>front(o,o===s?'#'+key(s):`https://map.naver.com/p/search/${q(clean(o.name)+' '+o.addr.split(/[,(]/)[0])}`)).join(''))}<div class="w"><section><ul class="list">${row(s,'../../')}</ul><p class="week">${week}</p><p class="act"><a href="../">${e(l)}의 다른 집 보기</a></p></section></div></main><script type="application/ld+json">${JSON.stringify(ld)}</script>`,'og/'+s.region))}
-const nzp=s=>s.normalize('NFC').toLowerCase().replace(/[^가-힣a-z0-9]/g,''),h32=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(36)};
-// GenRank.com 의 이름 목록을 그대로 풀지 않으려고 지역+이름 해시만 싣는다
-fs.writeFileSync('dist/names.json',JSON.stringify({shut:uniq.map(s=>({n:clean(s.name).replace(/\s*\(.*\)/,''),g:label(s.region),r:s.region,a:ago(s.d),w:[...new Set([label(s.region),...(s.addr.match(/[가-힣]+(?:동|읍|면)(?=[\s,)]|$)/g)||[]),...(s.addr.match(/[가-힣]{2,}(?=[시구군] )/g)||[])])],u:pg(s)})),reg:slugs.map(s=>[label(s),s]),open:Object.fromEntries(slugs.map(r=>[r,[...new Set(M.names.filter(n=>n[0]===r&&n[2]===1).map(n=>h32(nzp(clean(n[1]).replace(/\(.*\)/,'')))))]]))}));
-fs.writeFileSync('dist/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['',...slugs.map(s=>s+'/'),...uniq.map(pg)].map(p=>`<url><loc>${SITE}/${p}</loc><lastmod>${M.maxUpd.slice(0,10)}</lastmod></url>`).join('')}</urlset>`);fs.writeFileSync('dist/robots.txt',`User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-console.log('페이지',slugs.length+1,'폐업(중복 뺌)',uniq.length);
+import path from 'path';
+import { cleanName, hash, siteData } from './data.mjs';
+import { createView } from './view.mjs';
+
+const SITE = (process.env.SITE || '').replace(/\/$/, '');
+const data = siteData();
+const view = createView(data, SITE);
+
+const write = (file, text) => {
+  const target = path.join('dist', file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, text);
+};
+
+fs.rmSync('dist', { recursive: true, force: true });
+fs.mkdirSync('dist/og', { recursive: true });
+for (const file of ['style.css', 'app.js', 'icon.svg']) fs.copyFileSync(`src/${file}`, `dist/${file}`);
+
+write('index.html', view.homePage());
+write('404.html', view.notFoundPage());
+for (const region of data.regionSlugs) write(`${region}/index.html`, view.regionPage(region));
+for (const shop of data.shut) write(`${decodeURIComponent(data.pagePath(shop))}index.html`, view.shopPage(shop));
+
+// 붙여넣기 칸이 쓰는 자료. GenRank.com 의 이름 목록을 그대로 풀지 않으려고 폐업한 집 말고는 해시만 싣는다
+const [UNKNOWN, OPEN] = [0, 1];
+const hashesByRegion = (code) =>
+  Object.fromEntries(
+    data.regionSlugs.map((region) => {
+      const names = data.names.filter(([r, , c]) => r === region && c === code).map(([, name]) => name);
+      return [region, [...new Set(names.map(hash.forBrowser))]];
+    }),
+  );
+write(
+  'names.json',
+  JSON.stringify({
+    shut: data.shut.map((shop) => ({
+      n: cleanName(shop.name).replace(/\s*\(.*\)/, ''),
+      g: data.regionLabel(shop.region),
+      r: shop.region,
+      a: data.ago(shop.d),
+      w: data.placeWords(shop),
+      u: data.pagePath(shop),
+    })),
+    reg: data.regionSlugs.map((slug) => [data.regionLabel(slug), slug]),
+    open: hashesByRegion(OPEN),
+    unknown: hashesByRegion(UNKNOWN),
+  }),
+);
+
+const pages = ['', ...data.regionSlugs.map((slug) => `${slug}/`), ...data.shut.map(data.pagePath)];
+const entries = pages.map((p) => `<url><loc>${SITE}/${p}</loc><lastmod>${data.licenseDate}</lastmod></url>`);
+write(
+  'sitemap.xml',
+  '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join('')}</urlset>`,
+);
+write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
+console.log('페이지', pages.length, '폐업', data.shut.length);
