@@ -1,3 +1,4 @@
+import { openLane, signFonts } from './lane.js';
 import { ago, alleysFor, distance, fromLink, judge, today, toLink, visit } from './rounds.js';
 import { afterHtml, askedHtml, daredHtml, dareHtml, dotted, esc, roundHtml } from './street.js';
 
@@ -16,7 +17,6 @@ let busy = false;
 // ── 3D 골목. 못 띄우는 기기에서는 street.js 가 그린 골목을 그대로 쓴다
 const play = $('#play');
 const canvas = $('#scene');
-const SIGN_FONTS = ['Do Hyeon', 'Black Han Sans', 'Song Myung', 'Jua', 'Gothic A1'];
 let scene = null;
 let opening = null; // 3D 를 다 불러오면 끝나는 약속
 let armed = 0; // 새 골목이 선 직후에 겹쳐 누른 것은 이 시각까지 버린다
@@ -36,9 +36,7 @@ function hole() {
 async function build(list, slug) {
   shown = [list, slug];
   if (!scene) return;
-  const text = `폐업0123456789. ${list.map((shop) => shop.n).join('')}`;
-  const fonts = SIGN_FONTS.map((font) => document.fonts.load(`40px "${font}"`, text));
-  await Promise.race([Promise.all(fonts), new Promise((done) => setTimeout(done, 2500))]).catch(() => {});
+  await signFonts(list.map((shop) => shop.n));
   if (shown[0] !== list) return;
   hole();
   scene.show(list.map((shop) => ({ n: shop.n, k: shop.k, date: shop.d && dotted(shop.d) })), slug);
@@ -55,15 +53,8 @@ async function settled() {
 
 async function openScene() {
   play.classList.add('real');
-  document.head.insertAdjacentHTML(
-    'beforeend',
-    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Song+Myung&display=swap">',
-  );
   try {
-    const { createScene } = await import('./scene.js');
-    const sheet = document.head.lastElementChild;
-    if (!sheet.sheet) await Promise.race([new Promise((done) => (sheet.onload = sheet.onerror = done)), wait(1500)]);
-    scene = createScene(canvas, { calm, windowOf: hole });
+    scene = await openLane(canvas, { calm, windowOf: hole });
     if (shown) await build(...shown);
   } catch {
     scene = null;

@@ -28,6 +28,7 @@ https://hut-georeum.norootsfarm-onestore-web.workers.dev
 | [src/rounds.js](src/rounds.js) | 오늘의 다섯 골목, 더 걷는 거리, 친구 링크, 누가 사는지. 시험은 [test/rounds.test.mjs](test/rounds.test.mjs) |
 | [src/street.js](src/street.js) | 골목의 HTML. 첫 HTML과 브라우저가 같은 함수를 쓴다 |
 | [scene/](scene/) | 3D 골목. 가게 짓기, 젖은 길, 눈, 걷기, 셔터와 문 |
+| [src/lane.js](src/lane.js) | 3D 골목과 간판 글꼴을 불러온다 |
 | [src/play.js](src/play.js) | 고르기, 친구 속이기, 결과 |
 
 폐업한 집마다 신고일, 주소, AI가 한 말의 원문 링크, 가까운 다른 집을 적은 페이지가 따로 있습니다. `/check/`에서는 동네별로 폐업한 집을 보거나, AI에게 받은 답을 붙여 문 닫은 집에 표시를 달 수 있습니다([src/fix.js](src/fix.js)). 붙인 글은 브라우저 밖으로 나가지 않습니다.
@@ -63,7 +64,7 @@ https://hut-georeum.norootsfarm-onestore-web.workers.dev
 | 동네마다 | `/gg-gimpo/` | 김포: AI가 추천했는데 폐업한 집 4곳 |
 | 폐업한 집마다 | `/gg-gimpo/남도의뜰/` | 남도의뜰 폐업: 김포, 2026. 12. 18. 신고 |
 
-공유 그림은 `og.mjs`가 그 동네의 골목을 찍어 만듭니다. `sitemap.xml`과 `robots.txt`도 같이 나옵니다.
+동네와 가게 페이지 위에도 문 닫은 집의 셔터를 내린 3D 골목이 섭니다. 공유 그림은 `og.mjs`가 그 골목을 찍어 만듭니다. `sitemap.xml`과 `robots.txt`도 같이 나옵니다.
 
 골목마다 AI에게 한 질문이 그 GenRank.com 질문 페이지로 이어집니다. 폐업한 집 목록에서 AI가 한 말을 인용한 곳에도 바로 아래에 그 답이 있는 GenRank.com 질문 페이지 링크를 답니다. 대신 갈 집의 추천 이유와 동네별 집계도 같습니다.
 

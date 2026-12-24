@@ -185,3 +185,28 @@ import { fixAnswer, mentions, plain } from './fix.js';
     saved.write(show(text));
   };
 })();
+
+// ── 골목의 앞 세 집을 3D 로 세운다. 못 띄우면 첫 HTML 의 골목이 그대로 남는다
+const street = document.querySelector('.street');
+if (street) {
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'lane' });
+  canvas.setAttribute('aria-hidden', 'true');
+  street.before(canvas);
+  const links = [...street.querySelectorAll('.shop')].slice(0, 3);
+  const shops = links.map(({ dataset }) => ({ n: dataset.name, k: +dataset.k, date: dataset.shut }));
+  try {
+    const { openLane, signFonts } = await import('./lane.js');
+    const scene = await openLane(canvas, { calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    await signFonts(shops.map((shop) => shop.n));
+    street.parentElement.classList.add('built');
+    scene.show(shops, links[0].dataset.kind, true);
+    canvas.onclick = (event) => links[scene.shopAt(event)]?.click();
+    canvas.onpointermove = (event) => {
+      const i = scene.shopAt(event);
+      scene.hover(i);
+      canvas.style.cursor = i < 0 ? '' : 'pointer';
+    };
+  } catch {
+    canvas.remove();
+  }
+}

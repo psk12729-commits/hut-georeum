@@ -83,7 +83,7 @@ export function createView(data, SITE) {
       `<span class="note" style="--r:${(seed % 7) - 3}deg">폐업<small>${dotted(shop.d.slice(2))}</small></span>`;
     return [
       `<li style="--g:${width};--b:${width}px">`,
-      `<a class="shop${shut ? ' off' : ''}" href="${href}" style="${look}">`,
+      `<a class="shop${shut ? ' off' : ''}" href="${href}" style="${look}" data-name="${esc(name)}" data-k="${seed}" data-kind="${data.kindOf(shop)}"${shut ? ` data-shut="${dotted(shop.d.slice(2))}"` : ''}>`,
       `<span class="sign">${esc(name)}</span><span class="in">${note || '<i></i><i></i>'}</span></a></li>`,
     ].join('');
   }
@@ -186,7 +186,7 @@ export function createView(data, SITE) {
       property('type', 'website') + property('locale', 'ko_KR') + property('url', `${SITE}/${path}`),
       property('title', title) + property('description', description),
       property('image', image) + property('image:width', 1200) + property('image:height', 630),
-      '<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#23211f">',
+      '<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0a0f1c">',
       `<link rel="icon" href="${up}icon.svg"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>`,
       `<link rel="stylesheet" href="${FONTS}"><link rel="stylesheet" href="${up}style.css"></head>`,
       `<body><div class="old" data-w="${data.week}">`,

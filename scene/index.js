@@ -463,8 +463,8 @@ export function createScene(canvas, { calm, windowOf }) {
   return {
     shopAt,
     resize,
-    /** 가게를 새로 세운다. 한 집만 넘기면 친구가 받은 화면이 된다 */
-    show(list, slug) {
+    /** 가게를 새로 세운다. 한 집만 넘기면 친구가 받은 화면이 된다. known 이면 문 닫은 집의 셔터를 미리 내려 둔다 */
+    show(list, slug, known = false) {
       for (const s of shops) {
         scene.remove(s.group);
         s.dispose();
@@ -477,6 +477,11 @@ export function createScene(canvas, { calm, windowOf }) {
         const built = buildShop({ ...shop, spot: i, tone: list[0].k }, kind);
         built.group.position.x = start + i * (WIDTH + GAP);
         built.clip.constant = 2.62;
+        if (known && shop.date) {
+          built.shutter.visible = built.paper.visible = true;
+          built.shutter.position.y = built.shutterTo;
+          built.level = 0.045;
+        }
         scene.add(built.group);
         return built;
       });

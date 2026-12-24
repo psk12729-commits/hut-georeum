@@ -3,7 +3,7 @@
   margin: 0;
 }
 :root {
-  --night: #23211f;
+  --night: #0a0f1c;
   --paper: #f6f1e4;
   --ink: #1d1b18;
   --lamp: #ffc94a;
@@ -1191,5 +1191,23 @@ button.pick:hover {
   }
   .real:has(.one)::after {
     height: 190px;
+  }
+}
+
+.lane {
+  display: none;
+  width: 100%;
+  height: 440px;
+}
+.built .lane {
+  display: block;
+}
+.built .street,
+.built .road {
+  display: none;
+}
+@media (max-width: 760px) {
+  .lane {
+    height: 230px;
   }
 }

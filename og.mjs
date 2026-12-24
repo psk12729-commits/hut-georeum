@@ -17,13 +17,13 @@ for (const d of [
     .map((x) => x.name),
 ]) {
   await p.goto(`http://og.local/${d ? `${d}/` : ''}`);
-  if (!d) await p.waitForSelector('.ready');
+  await p.waitForSelector(d ? '.built' : '.ready');
   await p.addStyleTag({
     content:
-      '.say>div,.bar span,.old{display:none!important}.say{padding:34px 0 60px!important}.say h1{font-size:76px!important}' +
+      '.say>div,.bar span,.old{display:none!important}.say{padding:14px 0 26px!important}.lane{height:352px!important}.say h1{font-size:76px!important}' +
       '.top>div,.ask,.says,.told{display:none!important}.top{padding:0!important}.top h1{font-size:72px!important}#play{min-height:630px!important}',
   });
-  if (!d) await p.waitForTimeout(1500);
+  await p.waitForTimeout(d ? 700 : 1500);
   await p.evaluate(async () => {
     await document.fonts.ready;
     const L = [...document.querySelectorAll('.street li')],
