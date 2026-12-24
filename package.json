@@ -2,11 +2,19 @@
   "name": "hut-georeum",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
     "update": "node --env-file=.env update.mjs",
     "build": "node --env-file=.env build.mjs && node --env-file=.env og.mjs"
   },
-  "dependencies": { "playwright-core": "^1.50.0" }
+  "dependencies": {
+    "playwright-core": "^1.50.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

@@ -3,6 +3,8 @@
 import { cleanName, hash } from './data.mjs';
 import { daysBetween } from './lib.mjs';
 import { fixAnswer } from './src/fix.js';
+import { alleysFor, today } from './src/rounds.js';
+import { askedHtml, roundHtml } from './src/street.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (text) => String(text).replace(/[&<>"]/g, (ch) => ENTITIES[ch]);
@@ -104,7 +106,7 @@ export function createView(data, SITE) {
     const home = up || './';
     return lines(
       `<div class="night"><div class="w bar"><a href="${home}">헛걸음</a>`,
-      `<span><a href="${home}#paste">받은 답 붙이기</a><a href="${home}#all">동네 전체</a></span></div>`,
+      `<span><a href="${home}">오늘의 골목</a><a href="${home}check/">동네별 폐업</a></span></div>`,
       `<div class="w say"><h1>${title}</h1><div>${regionSelect(up, current)}${more}</div></div>`,
       `<ul class="w street">${fronts.join('')}</ul><div class="road"></div></div>`,
     );
@@ -173,7 +175,7 @@ export function createView(data, SITE) {
   const closedList = (shops, up = '') => `<ul class="list">${shops.map((s) => closedRow(s, up)).join('')}</ul>`;
 
   // ── 모든 페이지의 겉틀
-  function page({ up, path, title, description, body, og }) {
+  function page({ up, path, title, description, body, og, script = 'app.js' }) {
     const image = `${SITE}/og/${og || path.replace('/', '') || 'home'}.jpg`;
     const property = (name, content) => `<meta property="og:${name}" content="${esc(content)}">`;
     return lines(
@@ -194,8 +196,9 @@ export function createView(data, SITE) {
       `<a href="https://www.data.go.kr/data/15096283/standard.do">지방행정 인허가 데이터</a>. ${measured}.</p>`,
       '<p>같은 지역에 같은 이름의 영업 기록이 하나도 없고 2023년 뒤에 폐업 신고한 집만 골랐습니다.',
       'AI가 말한 동네와 신고 주소가 다르거나, 같은 자리에 비슷한 이름이 다시 신고된 집은 뺐습니다.',
-      '그래도 이름을 바꿔 옮긴 집은 틀릴 수 있으니 멀리 가신다면 전화로 확인하세요.</p></div></footer>',
-      `<script src="${up}app.js" type="module"></script></body></html>`,
+      '그래도 이름을 바꿔 옮긴 집은 틀릴 수 있으니 멀리 가신다면 전화로 확인하세요.',
+      '기록이 사실과 다르면 <a href="https://github.com/psk12729-commits/hut-georeum/issues">알려 주세요</a>. 확인하고 내립니다.</p></div></footer>',
+      `<script src="${up}${script}" type="module"></script></body></html>`,
     );
   }
 
@@ -224,10 +227,55 @@ export function createView(data, SITE) {
     );
   }
 
-  function homePage() {
+  /** 첫 화면은 오늘의 골목. 첫 골목은 HTML 에 들어 있고, 날짜에 맞는 골목으로는 src/play.js 가 바꾼다 */
+  function homePage(rounds) {
+    const first = alleysFor(rounds, today(), data.week)[0];
+    const practice = data.sidos
+      .filter(({ name }) => rounds.filter((round) => round.sido === name).length >= 3)
+      .map(({ name }) => {
+        const short = name.replace(/특별자치|특별|광역|통합/g, '');
+        return `<button type="button" data-sido="${esc(name)}">${esc(short)}</button>`;
+      });
+    // 답을 미리 알려 주지 않으려고 골목에 나오지 않는 집만 보여 준다
+    const shown = new Set(rounds.flatMap((round) => round.s.map((shop) => shop.u)));
+    const spare = data.shut.filter((shop) => !shown.has(pagePath(shop)));
+    const inline = JSON.stringify({ week: data.week, rounds }).replace(/</g, '\\u003c');
+    return page({
+      up: '',
+      path: '',
+      script: 'play.js',
+      title: '헛걸음: AI가 한 말로 친구를 속이는 점심 내기',
+      description:
+        'AI가 추천한 세 집 중 한 집은 폐업했습니다. 먼저 속아 보고, 그 말 그대로 친구에게 보내세요. 믿을지 말지 틀린 사람이 점심을 삽니다.',
+      body: lines(
+        '<div class="night" id="play"><canvas id="scene" aria-hidden="true"></canvas><div class="w bar"><a href="./">헛걸음</a>',
+        '<span><a href="#how">규칙</a><a href="check/">동네별 폐업</a></span></div>',
+        '<div class="w top"><h1>AI가 추천한 세 집,<br>한 집은 <em>문 닫았습니다</em></h1>',
+        '<div><p>먼저 속아 보고, 그 말로 친구를 속이세요</p><ol id="steps" aria-label="오늘의 다섯 골목"><li class="now">1</li><li>2</li><li>3</li><li>4</li><li>5</li></ol></div></div>',
+        `<p class="w ask"><b id="where" tabindex="-1">${esc(first.g)}</b><span id="ask">${askedHtml(first)}</span></p>`,
+        `<div id="stage">${roundHtml(first)}</div></div>`,
+        `<script type="application/json" id="rounds">${inline}</script>`,
+        '<div class="w"><section id="how"><h2>속아 본 말로 친구를 속입니다</h2>',
+        '<ol class="rules"><li><b>먼저 속아 보기</b>AI가 추천한 세 집 중 한 집은 폐업 신고가 끝났습니다. AI의 말만 읽고 갈 집을 고릅니다.</li>',
+        '<li><b>골라서 보내기</b>세 집 중 하나를 친구에게 권합니다. 문 닫은 집으로 속여도 되고, 멀쩡한 집을 보내 의심하게 만들어도 됩니다.</li>',
+        '<li><b>믿을까 말까</b>친구에게는 가게 이름과 AI가 한 말만 보입니다. 믿고 갈지 안 갈지 틀린 사람이 점심을 삽니다.</li></ol>',
+        `<p class="week">가게 이름과 AI의 말은 ${measured}입니다. 매주 새 측정이 나오면 골목도 새로 만듭니다.</p></section>`,
+        `<section id="practice"><h2>동네를 골라 연습</h2><p id="more">${practice.join('')}</p></section>`,
+        `<section><h2>${ago(spare.at(-1).d)} 문 닫은 집도 아직 추천합니다</h2>`,
+        `<p class="week">이번 주 AI 답변에 나온 식당과 카페 ${data.total.toLocaleString()}곳 가운데`,
+        `${data.shut.length}곳은 폐업 신고가 끝난 집입니다.</p>`,
+        closedList(spare.slice(-3).reverse()),
+        '<p class="act"><a href="check/">동네별로 보거나 AI가 준 답 확인하기</a></p></section></div>',
+      ),
+    });
+  }
+
+  function checkPage() {
     const recent = data.shut.slice(0, 6);
     const nearby = recent.map(data.alternativeTo).filter(Boolean);
-    const fronts = interleave(recent, nearby).map((s) => storefront(s, s.st === 'shut' ? pagePath(s) : `${s.region}/`));
+    const fronts = interleave(recent, nearby).map((s) =>
+      storefront(s, s.st === 'shut' ? `../${pagePath(s)}` : `../${s.region}/`),
+    );
     const thisMonth = data.shut.filter((s) => s.d >= data.licenseDate.slice(0, 7)).slice(0, 6);
     const total = data.total.toLocaleString();
     const unknown = data.names.filter(([, , code]) => code === 0).length.toLocaleString();
@@ -237,19 +285,19 @@ export function createView(data, SITE) {
       const title = regionLabel(slugs[0]) === name ? name : name.replace(/특별자치|특별|광역|통합/g, '');
       const links = slugs.map((slug) => {
         const count = data.shutIn(slug).length;
-        return `<a href="${slug}/">${esc(regionLabel(slug))}${count ? ` ${count}곳` : ''}</a>`;
+        return `<a href="../${slug}/">${esc(regionLabel(slug))}${count ? ` ${count}곳` : ''}</a>`;
       });
       return `<div><h3>${esc(title)}</h3><p>${links.join('')}</p></div>`;
     };
 
     const more = '<a class="hand" href="#paste">AI가 준 답을 통째로 고치기</a><p id="again" role="status" hidden></p>';
     return page({
-      up: '',
-      path: '',
-      title: '헛걸음: AI가 추천했는데 이미 폐업한 식당과 카페',
+      up: '../',
+      path: 'check/',
+      title: '동네별 폐업 확인: AI가 추천했는데 문 닫은 식당과 카페',
       description: `이번 주 AI가 추천한 전국 식당과 카페 중 ${shut}곳은 폐업 신고가 끝난 집입니다. 출발 전에 동네를 골라 확인하세요.`,
       body: lines(
-        street({ up: '', title: `AI가 가 보라던 집,<br><em>${shut}곳</em>은 문 닫았습니다`, fronts, more }),
+        street({ up: '../', title: `AI가 가 보라던 집,<br><em>${shut}곳</em>은 문 닫았습니다`, fronts, more }),
         '<div class="w"><section id="paste"><h2>AI가 준 답에서 문 닫은 집을 찾아 고쳐 드립니다</h2>',
         '<textarea aria-label="AI에게 받은 맛집 답변" aria-describedby="scope"',
         ' placeholder="강릉 순두부 맛집 알려 달라고 해서 받은 답을 통째로"></textarea>',
@@ -259,8 +307,8 @@ export function createView(data, SITE) {
         `<p class="week">이번 주 AI 답변에 나온 식당과 카페 ${total}곳을 전국 인허가 기록과 맞춰 봤습니다.`,
         `${data.openCount.toLocaleString()}곳은 영업 기록이 있고, ${shut}곳은 폐업 신고가 끝났습니다.`,
         `나머지 ${unknown}곳은 이름만으로 확인하지 못했습니다. ${measured}.</p>`,
-        `${closedList(data.shut.slice(-4).reverse())}</section>`,
-        `<section><h2>이달 들어 닫은 집</h2>${closedList(thisMonth)}</section>`,
+        `${closedList(data.shut.slice(-4).reverse(), '../')}</section>`,
+        `<section><h2>이달 들어 닫은 집</h2>${closedList(thisMonth, '../')}</section>`,
         `<section id="all"><h2>동네 전체</h2><div class="reg">${data.sidos.map(regionRow).join('')}</div></section></div>`,
       ),
     });
@@ -380,5 +428,5 @@ export function createView(data, SITE) {
       }),
     });
 
-  return { forFixing, homePage, regionPage, shopPage, notFoundPage };
+  return { forFixing, homePage, checkPage, regionPage, shopPage, notFoundPage };
 }

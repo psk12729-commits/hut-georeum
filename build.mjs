@@ -1,11 +1,14 @@
 // data/match.json 으로 정적 페이지를 만든다. SITE=https://주소 node build.mjs
 import fs from 'fs';
 import path from 'path';
+import { buildSync } from 'esbuild';
 import { hash, siteData } from './data.mjs';
+import { buildRounds } from './rounds.mjs';
 import { createView } from './view.mjs';
 
 const SITE = (process.env.SITE || '').replace(/\/$/, '');
 const data = siteData();
+const rounds = buildRounds(data);
 const view = createView(data, SITE);
 
 const write = (file, text) => {
@@ -16,9 +19,12 @@ const write = (file, text) => {
 
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist/og', { recursive: true });
-for (const file of ['style.css', 'app.js', 'fix.js', 'icon.svg']) fs.copyFileSync(`src/${file}`, `dist/${file}`);
+for (const file of fs.readdirSync('src')) fs.copyFileSync(`src/${file}`, `dist/${file}`);
 
-write('index.html', view.homePage());
+buildSync({ entryPoints: ['scene/index.js'], bundle: true, minify: true, format: 'esm', outfile: 'dist/scene.js' });
+
+write('index.html', view.homePage(rounds));
+write('check/index.html', view.checkPage());
 write('404.html', view.notFoundPage());
 for (const region of data.regionSlugs) write(`${region}/index.html`, view.regionPage(region));
 for (const shop of data.shut) write(`${decodeURIComponent(data.pagePath(shop))}index.html`, view.shopPage(shop));
@@ -50,7 +56,7 @@ write(
   }),
 );
 
-const pages = ['', ...data.regionSlugs.map((slug) => `${slug}/`), ...data.shut.map(data.pagePath)];
+const pages = ['', 'check/', ...data.regionSlugs.map((slug) => `${slug}/`), ...data.shut.map(data.pagePath)];
 const entries = pages.map((p) => `<url><loc>${SITE}/${p}</loc><lastmod>${data.licenseDate}</lastmod></url>`);
 write(
   'sitemap.xml',
@@ -58,4 +64,4 @@ write(
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join('')}</urlset>`,
 );
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-console.log('페이지', pages.length, '폐업', data.shut.length);
+console.log('페이지', pages.length, '폐업', data.shut.length, '골목', rounds.length);

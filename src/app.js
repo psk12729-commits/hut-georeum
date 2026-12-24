@@ -70,11 +70,11 @@ import { fixAnswer, mentions, plain } from './fix.js';
     const list = (names) => [...names].map(esc).join(', ');
 
     const lines = [
-      ...sure.map((s) => `<b>${esc(s.n)}</b> ${s.a} 폐업했습니다. <a href="${s.u}">대신 갈 곳 보기</a>`),
+      ...sure.map((s) => `<b>${esc(s.n)}</b> ${s.a} 폐업했습니다. <a href="../${s.u}">대신 갈 곳 보기</a>`),
       ...maybe.map(
         (s) =>
           `${esc(s.n)}, 혹시 ${esc(s.g)}에 있는 집인가요? 그 집은 ${s.a} 폐업했습니다. ` +
-          `<a href="${s.u}">주소 확인하기</a>`,
+          `<a href="../${s.u}">주소 확인하기</a>`,
       ),
     ];
     if (open.size) lines.push(`영업 기록이 있는 집: ${list(open)}`);
@@ -112,7 +112,7 @@ import { fixAnswer, mentions, plain } from './fix.js';
 
   async function load() {
     if (records) return;
-    const response = await fetch('names.json');
+    const response = await fetch(new URL('names.json', import.meta.url));
     if (!response.ok) throw new Error(response.status);
     records = await response.json();
   }

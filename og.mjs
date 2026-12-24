@@ -2,10 +2,13 @@
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
-import { pathToFileURL } from 'url';
 const { chromium } = createRequire(import.meta.url)(process.env.STUDIO_PLAYWRIGHT || 'playwright-core'),
-  b = await chromium.launch({ channel: 'chrome' }),
+  b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] }),
   p = await b.newPage({ viewport: { width: 1200, height: 630 } });
+// 3D 골목은 file:// 에서 안 열려 dist 를 가짜 주소로 내준다
+await p.route('http://og.local/**', (route) =>
+  route.fulfill({ path: path.join('dist', decodeURIComponent(new URL(route.request().url()).pathname).replace(/\/$/, '/index.html')) }),
+);
 for (const d of [
   '',
   ...fs
@@ -13,18 +16,21 @@ for (const d of [
     .filter((x) => x.isDirectory() && x.name !== 'og')
     .map((x) => x.name),
 ]) {
-  await p.goto(pathToFileURL(path.resolve('dist', d, 'index.html')).href);
+  await p.goto(`http://og.local/${d ? `${d}/` : ''}`);
+  if (!d) await p.waitForSelector('.ready');
   await p.addStyleTag({
     content:
-      '.say>div,.bar span,.old{display:none!important}.say{padding:34px 0 60px!important}.say h1{font-size:76px!important}',
+      '.say>div,.bar span,.old{display:none!important}.say{padding:34px 0 60px!important}.say h1{font-size:76px!important}' +
+      '.top>div,.ask,.says,.told{display:none!important}.top{padding:0!important}.top h1{font-size:72px!important}#play{min-height:630px!important}',
   });
+  if (!d) await p.waitForTimeout(1500);
   await p.evaluate(async () => {
     await document.fonts.ready;
     const L = [...document.querySelectorAll('.street li')],
       b = (e) => e.getBoundingClientRect().bottom,
-      y = b(L[0]);
+      y = L[0] && b(L[0]);
     for (const l of L) if (b(l) > y + 5) l.remove();
-    document.querySelector('.street').style.zoom = 1.15;
+    if (L[0]) document.querySelector('.street').style.zoom = 1.15;
   });
   await p.screenshot({ path: `dist/og/${d || 'home'}.jpg`, type: 'jpeg', quality: 82 });
 }

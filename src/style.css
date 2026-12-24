@@ -512,3 +512,684 @@ footer p {
     transition: 0.15s;
   }
 }
+
+/* 오늘의 골목과 친구 속이기 */
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px 48px;
+  align-items: end;
+  padding: 8px 0 18px;
+}
+.top h1 {
+  font-size: clamp(33px, 4.3vw, 56px);
+}
+.top em {
+  font-style: normal;
+  color: var(--lamp);
+}
+.top p {
+  margin-bottom: 8px;
+}
+#steps {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+}
+#steps li {
+  flex: 1;
+  min-width: 62px;
+  height: 40px;
+  font: 400 18px/42px 'Do Hyeon';
+  text-align: center;
+  background: #3a3733;
+  color: #b9b2a5;
+}
+#steps .now {
+  box-shadow: inset 0 0 0 3px var(--lamp);
+  color: #fff;
+}
+#steps .ok {
+  background: var(--lamp);
+  color: var(--ink);
+}
+#steps .bad {
+  background: var(--red);
+  color: #fff;
+}
+.ask {
+  color: #d8d1c3;
+  min-height: 50px;
+}
+.ask b {
+  font: 400 24px 'Do Hyeon';
+  color: #fff;
+  margin-right: 8px;
+}
+.alley,
+.says {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+  padding: 0;
+}
+.alley {
+  height: 240px;
+  align-items: end;
+}
+.alley li {
+  height: calc(100% - var(--up) * 11px);
+}
+.front {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--wall);
+}
+.alley .sign {
+  font-size: clamp(16px, 2.1vw, 28px);
+}
+.alley .in {
+  position: relative;
+  overflow: hidden;
+}
+.roll {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(#a7a49d 0 9px, #8b8882 9px 12px);
+  transform: translateY(-101%);
+}
+.roll .note {
+  --r: -3deg;
+}
+.front.shut .roll {
+  transform: none;
+}
+.front.shut .sign {
+  background: #6d6a65;
+  color: #fff;
+}
+.front.eat .in i:last-of-type {
+  background: var(--ink);
+  box-shadow:
+    inset 0 0 0 5px #6b4a24,
+    inset 26px 0 0 #fff0c2;
+}
+.alley:not(.one) .front:hover .sign {
+  filter: brightness(1.15);
+}
+.alley .in i:last-of-type {
+  flex: 0 0 34%;
+  background: #fff0c2;
+  box-shadow: inset 0 0 0 5px #6b4a24;
+}
+.track {
+  position: relative;
+  height: 40px;
+  background: #5d5850;
+  border-bottom: 10px solid #3a3733;
+  overflow: hidden;
+}
+.track i {
+  position: absolute;
+  width: 13px;
+  height: 7px;
+  border-radius: 5px 7px 7px 5px;
+  background: #fffdf5;
+  top: 5px;
+}
+.track .r {
+  top: 17px;
+}
+.track .back {
+  transform: scaleX(-1);
+}
+.track .wrong {
+  background: #ff8a70;
+}
+.pick {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  min-height: 118px;
+  padding: 14px 18px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border-right: 2px solid var(--night);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pick b {
+  font: 400 21px/1.2 'Do Hyeon';
+}
+.pick span {
+  text-wrap: pretty;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.pick small {
+  font-size: 14px;
+  color: #5a554b;
+  margin-top: auto;
+}
+button.pick:hover {
+  background: #ffe9ad;
+}
+.pick:focus-visible {
+  outline: 4px solid #4fa3ff;
+  outline-offset: -4px;
+}
+.pick.mine {
+  background: #ffe9ad;
+}
+.pick.gone {
+  background: #d9d5ca;
+}
+.pick.gone b {
+  text-decoration: line-through;
+}
+.told {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 32px;
+}
+.told:not(:empty) {
+  padding: 16px 0;
+}
+.told em {
+  font-style: normal;
+  color: var(--lamp);
+}
+.lure {
+  font-weight: 500;
+  padding: 12px 0 10px;
+  border-top: 1px solid #6b655c;
+}
+#where:focus {
+  outline: none;
+}
+.told h2 {
+  font-size: clamp(25px, 2.6vw, 34px);
+}
+.told button,
+.end button,
+.call button,
+#more button {
+  font: 400 21px 'Do Hyeon';
+  min-height: 54px;
+  padding: 0 26px;
+  border: 0;
+  background: var(--lamp);
+  color: var(--ink);
+  cursor: pointer;
+}
+.told button {
+  white-space: nowrap;
+}
+.told button:hover,
+.end button:hover,
+.call button:hover {
+  background: #ffd878;
+}
+.told .quiet,
+.call button + button {
+  background: #4a463f;
+  color: #fff;
+}
+.told .quiet:hover,
+.call button + button:hover {
+  background: #5d5850;
+}
+.both {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#steps[hidden],
+#more [hidden] {
+  display: none;
+}
+.alley.one {
+  grid-template-columns: 1fr;
+}
+.dare {
+  display: grid;
+  grid-template-columns: minmax(0, 460px) 1fr;
+  gap: 0 32px;
+  align-items: center;
+  padding-bottom: 32px;
+}
+.dare .pick {
+  cursor: default;
+  border: 0;
+}
+.dare .pick span {
+  font-size: 19px;
+}
+.call {
+  display: flex;
+  gap: 8px;
+}
+.call button {
+  min-height: 64px;
+  font-size: 25px;
+}
+.rules {
+  list-style: none;
+  padding: 0;
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px 40px;
+}
+.rules li {
+  border-top: 2px solid var(--ink);
+  padding-top: 12px;
+}
+.rules b {
+  display: block;
+  font: 400 24px/1.3 'Do Hyeon';
+}
+.end {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 20px 56px;
+  padding: 22px 0 8px;
+}
+.end h2 {
+  font-size: clamp(32px, 4vw, 50px);
+  margin-bottom: 14px;
+}
+.end .tomorrow {
+  margin-top: 14px;
+  color: #d8d1c3;
+}
+.end ol {
+  list-style: none;
+  padding: 0;
+}
+.end li {
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 10px 0;
+  border-top: 1px solid #6b655c;
+}
+.end li b {
+  font: 400 22px 'Do Hyeon';
+}
+.end li small,
+.end li a {
+  font-size: 15px;
+  color: #d8d1c3;
+}
+.end li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.end li button {
+  padding: 0 12px;
+  font-size: 19px;
+}
+#how p {
+  max-width: 46em;
+  margin-top: 12px;
+}
+#more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+#more button {
+  background: var(--ink);
+  color: #fff;
+}
+#more button:hover {
+  background: var(--red);
+}
+@media (max-width: 760px) {
+  .top {
+    grid-template-columns: 1fr;
+    padding: 0 0 10px;
+  }
+  #steps li {
+    min-width: 0;
+    height: 34px;
+    font-size: 16px;
+    line-height: 36px;
+  }
+  .ask {
+    font-size: 15px;
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+  .ask b {
+    font-size: 20px;
+  }
+  .alley {
+    height: 158px;
+  }
+  .alley li {
+    height: calc(100% - var(--up) * 6px);
+  }
+  .alley .in i:last-of-type {
+    flex-basis: 38%;
+    box-shadow: inset 0 0 0 3px #6b4a24;
+  }
+  .roll .note small {
+    font-size: 11px;
+  }
+  .track {
+    height: 30px;
+    border-bottom-width: 4px;
+  }
+  .track .r {
+    top: 14px;
+  }
+  .says {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+  .pick {
+    min-height: 84px;
+    border: 0;
+    border-bottom: 2px solid var(--night);
+    padding: 10px 20px 8px;
+    gap: 2px;
+  }
+  .pick b {
+    font-size: 19px;
+  }
+  .pick span {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .pick small {
+    font-size: 13px;
+  }
+  .told {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .told:not(:empty) {
+    padding: 12px 0;
+  }
+  .both button {
+    flex: 1;
+    padding: 0 10px;
+  }
+  .alley.one {
+    height: 210px;
+  }
+  .dare {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+  .dare .pick span {
+    font-size: 18px;
+  }
+  .call {
+    padding: 14px 20px 0;
+  }
+  .call button {
+    flex: 1;
+    padding: 0;
+  }
+  .rules,
+  .end {
+    grid-template-columns: 1fr;
+  }
+  .end li {
+    grid-template-columns: 1fr;
+    padding: 12px 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roll {
+    transition: transform 0.2s cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  .slam .alley {
+    animation: slam 0.32s 0.18s;
+  }
+  .track i {
+    animation: step 0.12s;
+  }
+}
+@keyframes slam {
+  20% {
+    transform: translateY(9px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+  75% {
+    transform: translateY(3px);
+  }
+}
+@keyframes step {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+/* 3D 골목(scene/)이 뜨면 하늘 위에 글을, 길 위에 카드를 얹는다 */
+#play {
+  position: relative;
+}
+#scene {
+  display: none;
+}
+.real {
+  background: #0a0f1c;
+}
+.real #scene {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.real.ready #scene {
+  opacity: 1;
+}
+.real.over #scene {
+  opacity: 0.16;
+}
+.real > :not(#scene) {
+  position: relative;
+}
+.real::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 350px;
+  background: linear-gradient(#0a0f1cf5 45%, #0a0f1cb8 72%, #0a0f1c00);
+  pointer-events: none;
+}
+.real > .w {
+  z-index: 1;
+}
+.real #stage {
+  z-index: 2;
+}
+.top > div:has([hidden]) {
+  display: none;
+}
+.real .alley {
+  width: 100%;
+}
+.real .alley > * {
+  visibility: hidden;
+}
+.real .track {
+  background: none;
+  border: 0;
+}
+.real .over-shop .alley {
+  cursor: pointer;
+}
+.real .lure {
+  border: 0;
+}
+.real .pick {
+  border-color: #0a0f1c;
+}
+@media (min-width: 761px) {
+  .real {
+    display: flex;
+    flex-direction: column;
+    min-height: min(100svh, 1000px);
+    padding-bottom: 26px;
+  }
+  .real #stage:not(.over) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .real .alley {
+    flex: 1;
+    min-height: 270px;
+  }
+}
+@media (max-width: 760px) {
+  .real .alley {
+    height: 178px;
+  }
+  .real .alley.one {
+    height: 260px;
+  }
+  .real::after {
+    height: 330px;
+    background: linear-gradient(#0a0f1ce0 78%, #0a0f1c00);
+  }
+  .real:has(.one)::after {
+    height: 235px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .real #scene {
+    transition: opacity 0.6s;
+  }
+}
+/* 3D 를 불러오는 동안에는 먼 불빛처럼 흐린 골목이 보인다 */
+.real:not(.ready) .alley > * {
+  visibility: visible;
+  filter: blur(16px) brightness(0.55);
+}
+/* 결과 글은 밤길 위에 바로 얹지 않고 어두운 바닥을 깐다 */
+.real .told:not(:empty),
+.real .done .lure,
+.real .done .says,
+.real .done .dare {
+  background: #0a0f1c;
+  box-shadow: 0 0 0 100vmax #0a0f1c;
+  clip-path: inset(0 -100vmax);
+}
+.pick em {
+  align-self: flex-end;
+  margin-top: 4px;
+  padding: 5px 12px 3px;
+  background: var(--ink);
+  color: #fff;
+  font: 400 17px/1.4 'Do Hyeon';
+}
+.pick:hover em {
+  background: var(--red);
+}
+.two {
+  display: grid;
+  gap: 6px;
+}
+.end .two button {
+  min-height: 48px;
+  padding: 6px 10px 4px;
+  line-height: 1.15;
+}
+.end .two .quiet {
+  background: #333a4b;
+  color: #fff;
+}
+.end .two .quiet:hover {
+  background: #475069;
+}
+.end .two small {
+  display: block;
+  color: #d8d1c3;
+  font: 400 14px/1.3 'Gothic A1';
+}
+.end li {
+  grid-template-columns: 1fr 210px;
+}
+.real .done .lure {
+  font: 400 21px/1.3 'Do Hyeon';
+}
+@media (min-width: 761px) {
+  .done .pick {
+    min-height: 0;
+  }
+  .done .pick small {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .top h1 {
+    font-size: 38px;
+  }
+  .top {
+    padding: 0 0 8px;
+  }
+  .ask {
+    min-height: 34px;
+  }
+  .real .alley {
+    min-height: 220px;
+  }
+  .real::after {
+    height: 250px;
+  }
+}
+@media (max-width: 760px) {
+  .end li {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .top h1 {
+    font-size: 27px;
+  }
+  .top {
+    gap: 6px;
+  }
+  .night .bar {
+    min-height: 48px;
+  }
+  .real .alley {
+    height: 150px;
+  }
+  .real .alley.one {
+    height: 200px;
+  }
+  .real::after {
+    height: 270px;
+  }
+  .real:has(.one)::after {
+    height: 190px;
+  }
+}
