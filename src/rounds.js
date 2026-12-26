@@ -73,3 +73,36 @@ export function judge(shop, trusted) {
   const shut = Boolean(shop.d);
   return { shut, right: trusted !== shut };
 }
+
+/** 이름은 글자, 숫자만 열 자까지. 링크로 들어온 이름도 이 함수를 거친다 */
+export const cleanWho = (text) =>
+  String(text || '')
+    .replace(/[^\p{L}\p{N} ]/gu, '')
+    .trim()
+    .slice(0, 10);
+
+/** 친구의 답을 담은 답장 링크. 보낸 사람이 열면 자기 장부에도 적힌다 */
+export const toReply = (round, i, trusted) => `${toLink(round, i)}.${trusted ? 1 : 0}`;
+
+export function fromReply(text, rounds) {
+  const [, link, answer] = /^(.+)\.([01])$/.exec(String(text)) || [];
+  const found = link && fromLink(link, rounds);
+  return found ? { ...found, trusted: answer === '1' } : null;
+}
+
+/**
+ * 점심 장부. people 의 n 이 양수면 그 친구가 나에게 살 점심, 음수면 내가 살 점심이다.
+ * 같은 승부(key)는 링크를 몇 번 열어도 한 번만 적는다
+ */
+export function writeBook(book, { key, who, iPay, shop }) {
+  const { seen = [], people = {} } = book || {};
+  if (!who || seen.includes(key)) return { seen, people };
+  const n = (people[who]?.n || 0) + (iPay ? -1 : 1);
+  return { seen: [...seen, key].slice(-300), people: { ...people, [who]: { n, shop } } };
+}
+
+/** 밥을 한 번 샀거나 얻어먹었으면 한 번 지운다 */
+export function payBook(book, who) {
+  const { n, shop } = book.people[who];
+  return { ...book, people: { ...book.people, [who]: { n: n - Math.sign(n), shop } } };
+}

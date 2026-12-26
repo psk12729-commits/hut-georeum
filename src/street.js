@@ -56,3 +56,18 @@ export const askedHtml = (round) =>
 export const afterHtml = (round) => `${question(round)}에 AI는 문 닫은 집도 똑같이 권했습니다.`;
 export const daredHtml = (round) =>
   `이번 주 AI가 ${question(round)}에 진짜로 한 말입니다. 문 닫은 집일 수도 있습니다.`;
+
+/** 점심 장부. 첫 HTML 에는 빈 장부가 들어 있고, 승부가 나면 play.js 가 같은 함수로 채운다 */
+export function bookHtml(people = {}) {
+  const rows = Object.entries(people)
+    .filter(([, { n }]) => n)
+    .map(
+      ([who, { n, shop }]) =>
+        `<li class="${n < 0 ? 'owe' : ''}"><b>${esc(who)}</b>` +
+        `<span>${n < 0 ? '내가 살 점심' : '얻어먹을 점심'} <strong>${Math.abs(n)}</strong>번<small>마지막 승부: ${esc(shop)}</small></span>` +
+        `<button type="button" data-paid="${esc(who)}">한 번 먹었음</button></li>`,
+    );
+  return rows.length
+    ? `<ul class="book">${rows.join('')}</ul>`
+    : '<p class="week">아직 비어 있습니다. 아래 순서로 첫 승부를 내면 친구 이름과 점심 횟수가 여기 쌓이고, 밥을 먹으면 한 번씩 지웁니다.</p>';
+}

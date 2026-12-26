@@ -1,6 +1,20 @@
 import { openLane, signFonts } from './lane.js';
-import { ago, alleysFor, distance, fromLink, judge, today, toLink, visit } from './rounds.js';
-import { afterHtml, askedHtml, daredHtml, dareHtml, dotted, esc, roundHtml } from './street.js';
+import {
+  ago,
+  alleysFor,
+  cleanWho,
+  distance,
+  fromLink,
+  fromReply,
+  judge,
+  payBook,
+  today,
+  toLink,
+  toReply,
+  visit,
+  writeBook,
+} from './rounds.js';
+import { afterHtml, askedHtml, bookHtml, daredHtml, dareHtml, dotted, esc, roundHtml } from './street.js';
 
 const $ = (selector) => document.querySelector(selector);
 const { week, rounds } = JSON.parse($('#rounds').textContent);
@@ -79,6 +93,37 @@ const saved = {
   },
 };
 
+// ── 점심 장부. 이 브라우저에만 남는다
+const book = $('#book');
+function drawBook() {
+  const { people = {} } = saved.read().book || {};
+  book.querySelector('.rows').innerHTML = bookHtml(people);
+  const sum = (sign) => Object.values(people).reduce((all, { n }) => all + Math.max(0, n * sign), 0);
+  const [get, owe] = [sum(1), sum(-1)];
+  $('#tally').textContent = get || owe ? `살 점심 ${owe}, 얻어먹을 점심 ${get}` : '점심 장부';
+}
+function settle(result) {
+  saved.write({ book: writeBook(saved.read().book, result) });
+  drawBook();
+}
+book.onclick = (event) => {
+  const who = event.target.closest('[data-paid]')?.dataset.paid;
+  if (!who) return;
+  saved.write({ book: payBook(saved.read().book, who) });
+  drawBook();
+};
+
+/** 이름 칸. 한 번 적으면 다음부터 채워져 있다 */
+const nameField = (label) =>
+  `<label class="who">${label} <input id="me" maxlength="10" autocomplete="nickname" placeholder="이름" value="${esc(saved.read().me || '')}"></label>`;
+document.addEventListener('input', (event) => {
+  if (event.target.id === 'me') saved.write({ me: cleanWho(event.target.value) });
+});
+const linkTo = (query) => {
+  const me = saved.read().me;
+  return `${location.origin}${location.pathname}?${query}${me ? `&by=${encodeURIComponent(me)}` : ''}`;
+};
+
 /** 새 장면으로 넘어가면 읽는 자리와 화면을 질문으로 옮긴다 */
 function lookAtQuestion() {
   where.focus({ preventScroll: true });
@@ -147,6 +192,8 @@ async function choose(pick) {
   const picks = stage.querySelectorAll('.pick');
   stage.classList.add('done');
   picks[pick].classList.add('mine');
+  // 아래쪽 카드를 누르느라 골목이 화면 위로 올라가 있으면 다시 보이게 한다
+  $('.alley').scrollIntoView({ block: 'nearest', behavior: 'instant' });
   await walk(null, fronts[pick], false);
   dropShutter(fronts[closed], round.s[closed]);
   if (scene) await scene.shut(closed, fooled);
@@ -168,7 +215,7 @@ async function choose(pick) {
     `<button type="button" id="next">${last ? '오늘 결과 보기' : '다음 골목'}</button>`;
   stage
     .querySelector('.says')
-    .insertAdjacentHTML('beforebegin', '<p class="w lure">이제 친구를 속일 차례. 어느 집을 보낼까요?</p>');
+    .insertAdjacentHTML('beforebegin', `<div class="w lure"><span role="status">이제 친구를 속일 차례. 어느 집을 보낼까요?</span>${nameField('보내는 사람')}</div>`);
   ask.innerHTML = afterHtml(round);
   picks.forEach((card) => card.insertAdjacentHTML('beforeend', '<em>친구에게 보내기</em>'));
   scene?.resize();
@@ -186,7 +233,7 @@ async function choose(pick) {
 // ── 친구 속이기
 const lureText = (round, i) =>
   `점심 여기 어때? ${round.g} ${round.s[i].n}\n“${round.s[i].t}”\n믿고 갈지 말지 골라 봐. 틀리면 네가 점심 사\n` +
-  `${location.origin}${location.pathname}?go=${toLink(round, i)}`;
+  linkTo(`go=${toLink(round, i)}`);
 
 /** 휴대폰에서는 보내기 창을, 아니면 복사를. 어느 쪽도 막혀 있으면 글을 보여 준다 */
 async function send(text, tell) {
@@ -204,16 +251,19 @@ async function send(text, tell) {
   }
 }
 
-async function answerDare({ round, i }, trusted) {
+async function answerDare({ round, i, by }, trusted) {
   if (busy) return;
   busy = true;
   saved.write({ dares: { ...saved.read().dares, [toLink(round, i)]: trusted } });
   await settled();
   const shop = round.s[i];
   const { shut, right } = judge(shop, trusted);
+  if (by && by !== saved.read().me)
+    settle({ key: `in.${toLink(round, i)}.${by}`, who: by, iPay: !right, shop: shop.n });
   const front = stage.querySelector('.front');
   stage.classList.add('done');
   $('.call').remove();
+  $('.alley').scrollIntoView({ block: 'nearest', behavior: 'instant' });
   if (trusted) await walk(null, front, false);
   if (shut) {
     dropShutter(front, shop);
@@ -231,14 +281,14 @@ async function answerDare({ round, i }, trusted) {
     : trusted
       ? '믿길 잘했습니다'
       : '괜한 의심이었습니다';
-  const pays = right ? '점심은 친구가 삽니다' : '점심은 내가 삽니다';
+  const pays = right ? `점심은 ${by ? `${esc(by)} 님이` : '친구가'} 삽니다` : '점심은 내가 삽니다';
   const proof = shut ? record(shop) : `${esc(shop.n)}에는 영업 기록이 있습니다. ${esc(shop.a)}`;
   where.textContent = '승부 끝';
   ask.textContent = 'AI는 두 경우 모두 똑같이 자신 있게 권합니다.';
   $('#told').innerHTML =
     `<div><h2>${head}.<br><em>${pays}</em></h2><p>${proof}</p></div>` +
     '<div class="both"><button type="button" id="mine">나도 속일 집 찾기</button>' +
-    '<button type="button" id="reply" class="quiet">결과 답장하기</button></div>';
+    `<button type="button" id="reply" class="quiet">결과 답장하기</button>${nameField('답장하는 사람')}</div>`;
   $('#mine').onclick = () => {
     history.replaceState(null, '', location.pathname);
     title.innerHTML = home;
@@ -247,7 +297,7 @@ async function answerDare({ round, i }, trusted) {
     lookAtQuestion();
   };
   $('#reply').onclick = (event) => {
-    const text = `${shop.n}, ${head}. ${right ? '점심은 네가 사' : '점심은 내가 살게'}`;
+    const text = `${shop.n}, ${head}. ${right ? '점심은 네가 사' : '점심은 내가 살게'}\n장부에 적기: ${linkTo(`re=${toReply(round, i, trusted)}`)}`;
     send(text, (done) => (event.target.textContent = done));
   };
   scene?.resize();
@@ -259,7 +309,7 @@ async function answerDare({ round, i }, trusted) {
 
 const home = title.innerHTML;
 function drawDare(dare) {
-  title.innerHTML = '친구가 점심에<br><em>여기 가자</em>고 합니다';
+  title.innerHTML = `${dare.by ? `${esc(dare.by)} 님이` : '친구가'} 점심에<br><em>여기 가자</em>고 합니다`;
   steps.hidden = true;
   where.textContent = dare.round.g;
   ask.innerHTML = daredHtml(dare.round);
@@ -320,7 +370,7 @@ stage.onclick = (event) => {
     send(lureText(round, i), (done) => (button.textContent = done));
   } else if (stage.classList.contains('done')) {
     const round = game.list[game.picks.length - 1];
-    send(lureText(round, i), (done) => ($('.lure').textContent = `${round.s[i].n}, ${done}.`));
+    send(lureText(round, i), (done) => ($('.lure span').textContent = `${round.s[i].n}, ${done}. 친구가 답장하면 장부에 적힙니다.`));
   } else choose(i);
 };
 
@@ -345,6 +395,20 @@ for (const button of $('#more').children)
 const old = $('.old');
 if (Date.now() - Date.parse(old.dataset.w + 'T00:00+09:00') > 12 * 864e5) old.style.display = 'block';
 
+/** 친구가 보낸 답장을 열면 누가 사는지 알리고 장부에 적는다 */
+function drawReply() {
+  const says = $('#settled');
+  const who = by || '친구';
+  if (reply) {
+    const shop = reply.round.s[reply.i];
+    const { right } = judge(shop, reply.trusted);
+    settle({ key: `out.${query.get('re')}.${who}`, who, iPay: right, shop: shop.n });
+    says.textContent = `${who} 님은 ${shop.n}에 ${reply.trusted ? '믿고 갔습니다' : '안 갔습니다'}. 점심은 ${right ? '내가' : `${who} 님이`} 삽니다.`;
+  } else says.textContent = '지난주 골목의 답장이라 승부를 확인할 수 없습니다. 새 집으로 다시 붙어 보세요.';
+  history.replaceState(null, '', location.pathname);
+  book.scrollIntoView({ behavior: 'instant' });
+}
+
 function start() {
   const last = saved.read();
   const picks = last.day === day && last.week === week && Array.isArray(last.picks) ? last.picks : [];
@@ -353,11 +417,16 @@ function start() {
   else drawRound();
 }
 
-const asked = new URLSearchParams(location.search).get('go');
+const query = new URLSearchParams(location.search);
+const by = cleanWho(query.get('by'));
+const asked = query.get('go');
 const dare = asked && fromLink(asked, rounds);
-if (dare) drawDare(dare);
+const reply = query.has('re') && fromReply(query.get('re'), rounds);
+drawBook();
+if (dare) drawDare({ ...dare, by });
 else {
   start();
+  if (query.has('re')) drawReply();
   if (asked) ask.insertAdjacentHTML('afterbegin', '친구가 보낸 집은 이번 주 자료에서 빠졌습니다. 대신 오늘 골목을 걸어 보세요.<br>');
 }
 opening = openScene();

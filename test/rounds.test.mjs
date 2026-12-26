@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { onlySaying } from '../rounds.mjs';
-import { ago, alleysFor, distance, fromLink, judge, today, toLink, visit } from '../src/rounds.js';
+import {
+  ago,
+  alleysFor,
+  cleanWho,
+  distance,
+  fromLink,
+  fromReply,
+  judge,
+  payBook,
+  today,
+  toLink,
+  toReply,
+  visit,
+  writeBook,
+} from '../src/rounds.js';
 
 const round = (id) => ({
   id,
@@ -75,4 +89,26 @@ test('AI의 말은 한 문장만 온전하게 뽑는다', () => {
   assert.equal(onlySaying('카페 모히', '카페 모히, 일르도 디저트 위주로 고르기 좋습니다.'), '');
   assert.equal(onlySaying('가나', '가나: 지금은 폐업한 것으로 보이는 식당입니다.'), '');
   assert.equal(onlySaying('가나', '가나: 역 출구 가까이에 있는 넓은 카페라 모임이나 수다'), '');
+});
+
+test('답장 링크는 친구의 답을 되살리고, 망가진 링크는 버린다', () => {
+  const back = fromReply(toReply(many[4], 1, false), many);
+  assert.deepEqual([back.round.id, back.i, back.trusted], ['r4', 1, false]);
+  for (const bad of ['r4.m', 'r4.zz.1', '', null]) assert.equal(fromReply(bad, many), null);
+});
+
+test('장부는 같은 승부를 한 번만 적고, 먹은 만큼 지운다', () => {
+  const win = { key: 'a', who: '민지', iPay: false, shop: '가' };
+  let book = writeBook(writeBook(undefined, win), win);
+  assert.equal(book.people['민지'].n, 1);
+  book = writeBook(writeBook(book, { ...win, key: 'b', iPay: true }), { ...win, key: 'c', iPay: true });
+  assert.equal(book.people['민지'].n, -1);
+  assert.equal(payBook(book, '민지').people['민지'].n, 0);
+  assert.deepEqual(writeBook(undefined, { ...win, who: '' }).people, {});
+});
+
+test('링크로 들어온 이름에서 태그와 긴 글을 떼어 낸다', () => {
+  assert.equal(cleanWho('<b>민지</b>'), 'b민지b');
+  assert.equal(cleanWho('가'.repeat(30)).length, 10);
+  assert.equal(cleanWho(null), '');
 });

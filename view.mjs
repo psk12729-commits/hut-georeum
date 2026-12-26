@@ -4,7 +4,7 @@ import { cleanName, hash } from './data.mjs';
 import { daysBetween } from './lib.mjs';
 import { fixAnswer } from './src/fix.js';
 import { alleysFor, today } from './src/rounds.js';
-import { askedHtml, roundHtml } from './src/street.js';
+import { askedHtml, bookHtml, roundHtml } from './src/street.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (text) => String(text).replace(/[&<>"]/g, (ch) => ENTITIES[ch]);
@@ -175,7 +175,7 @@ export function createView(data, SITE) {
   const closedList = (shops, up = '') => `<ul class="list">${shops.map((s) => closedRow(s, up)).join('')}</ul>`;
 
   // ── 모든 페이지의 겉틀
-  function page({ up, path, title, description, body, og, script = 'app.js' }) {
+  function page({ up, path, title, description, body, og, tail = '', script = 'app.js' }) {
     const image = `${SITE}/og/${og || path.replace('/', '') || 'home'}.jpg`;
     const property = (name, content) => `<meta property="og:${name}" content="${esc(content)}">`;
     return lines(
@@ -198,6 +198,7 @@ export function createView(data, SITE) {
       'AI가 말한 동네와 신고 주소가 다르거나, 같은 자리에 비슷한 이름이 다시 신고된 집은 뺐습니다.',
       '그래도 이름을 바꿔 옮긴 집은 틀릴 수 있으니 멀리 가신다면 전화로 확인하세요.',
       '기록이 사실과 다르면 <a href="https://github.com/psk12729-commits/hut-georeum/issues">알려 주세요</a>. 확인하고 내립니다.</p></div></footer>',
+      tail,
       `<script src="${up}${script}" type="module"></script></body></html>`,
     );
   }
@@ -227,6 +228,29 @@ export function createView(data, SITE) {
     );
   }
 
+  // 문 닫은 집인데 AI가 여는 시간이나 쉬는 날까지 적어 준 답
+  const HOURS = /\d{1,2}:\d{2}|\d{1,2}시(?!장)|휴무/;
+  const hoursOf = (shop) => [shop.quote, data.sayingOf(shop)].find(({ t }) => HOURS.test(t));
+
+  function hoursSection(spare) {
+    const all = data.shut.filter(hoursOf);
+    const shown = all.filter((shop) => spare.includes(shop)).sort((a, b) => a.d.localeCompare(b.d));
+    if (!shown.length) return '';
+    const rows = shown.slice(0, 3).map((shop) => {
+      const said = hoursOf(shop);
+      const slug = said === shop.quote ? data.questionOf(shop) : said.q;
+      return lines(
+        `<li><b>${ago(shop.d)} 폐업</b><blockquote>“${esc(shorten(said.t))}”</blockquote>`,
+        `<p><a href="${pagePath(shop)}">${esc(cleanName(shop.name))} 폐업 기록</a>${asked(slug, modelName[said.m])}</p></li>`,
+      );
+    });
+    return lines(
+      `<section id="hours"><h2>AI는 문 닫은 집 ${all.length}곳의 영업시간과 쉬는 날까지 알려 줬습니다</h2>`,
+      `<p class="week">이번 주 AI 답변에 나온 식당과 카페 ${data.total.toLocaleString()}곳을 폐업 신고와 맞춰 보고 찾았습니다.`,
+      `그럴듯한 말일수록 친구가 잘 속습니다. ${measured}.</p><ul class="hours">${rows.join('')}</ul></section>`,
+    );
+  }
+
   /** 첫 화면은 오늘의 골목. 첫 골목은 HTML 에 들어 있고, 날짜에 맞는 골목으로는 src/play.js 가 바꾼다 */
   function homePage(rounds) {
     const first = alleysFor(rounds, today(), data.week)[0];
@@ -239,33 +263,43 @@ export function createView(data, SITE) {
     // 답을 미리 알려 주지 않으려고 골목에 나오지 않는 집만 보여 준다
     const shown = new Set(rounds.flatMap((round) => round.s.map((shop) => shop.u)));
     const spare = data.shut.filter((shop) => !shown.has(pagePath(shop)));
+    const towns = data.regionSlugs
+      .map((slug) => ({ slug, label: regionLabel(slug), count: data.shutIn(slug).length }))
+      .filter(({ count }) => count)
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'ko'))
+      .map(({ slug, label, count }) => `<a href="${slug}/">${esc(label)} ${count}곳</a>`)
+      .join('');
     const inline = JSON.stringify({ week: data.week, rounds }).replace(/</g, '\\u003c');
     return page({
       up: '',
       path: '',
       script: 'play.js',
+      tail: `<script type="application/json" id="rounds">${inline}</script>`,
       title: '헛걸음: AI가 한 말로 친구를 속이는 점심 내기',
       description:
         'AI가 추천한 세 집 중 한 집은 폐업했습니다. 먼저 속아 보고, 그 말 그대로 친구에게 보내세요. 믿을지 말지 틀린 사람이 점심을 삽니다.',
       body: lines(
         '<div class="night" id="play"><canvas id="scene" aria-hidden="true"></canvas><div class="w bar"><a href="./">헛걸음</a>',
-        '<span><a href="#how">규칙</a><a href="check/">동네별 폐업</a></span></div>',
+        '<span><a href="#book" id="tally">점심 장부</a><a href="check/">동네별 폐업</a></span></div>',
         '<div class="w top"><h1>AI가 추천한 세 집,<br>한 집은 <em>문 닫았습니다</em></h1>',
-        '<div><p>먼저 속아 보고, 그 말로 친구를 속이세요</p><ol id="steps" aria-label="오늘의 다섯 골목"><li class="now">1</li><li>2</li><li>3</li><li>4</li><li>5</li></ol></div></div>',
+        '<div><p>매일 새 골목 다섯, 그 말로 친구 속이기</p><ol id="steps" aria-label="오늘의 다섯 골목"><li class="now">1</li><li>2</li><li>3</li><li>4</li><li>5</li></ol></div></div>',
         `<p class="w ask"><b id="where" tabindex="-1">${esc(first.g)}</b><span id="ask">${askedHtml(first)}</span></p>`,
         `<div id="stage">${roundHtml(first)}</div></div>`,
-        `<script type="application/json" id="rounds">${inline}</script>`,
-        '<div class="w"><section id="how"><h2>속아 본 말로 친구를 속입니다</h2>',
+        '<div class="w"><section id="book"><h2>점심 장부</h2><p id="settled" role="status"></p>',
+        `<div class="rows">${bookHtml()}</div></section>`,
+        hoursSection(spare),
+        '<section id="how"><h2>속아 본 말로 친구를 속입니다</h2>',
         '<ol class="rules"><li><b>먼저 속아 보기</b>AI가 추천한 세 집 중 한 집은 폐업 신고가 끝났습니다. AI의 말만 읽고 갈 집을 고릅니다.</li>',
         '<li><b>골라서 보내기</b>세 집 중 하나를 친구에게 권합니다. 문 닫은 집으로 속여도 되고, 멀쩡한 집을 보내 의심하게 만들어도 됩니다.</li>',
-        '<li><b>믿을까 말까</b>친구에게는 가게 이름과 AI가 한 말만 보입니다. 믿고 갈지 안 갈지 틀린 사람이 점심을 삽니다.</li></ol>',
+        '<li><b>믿을까 말까</b>친구에게는 가게 이름과 AI가 한 말만 보입니다. 믿고 갈지 안 갈지 틀린 사람이 점심을 사고, 답장이 오면 두 사람 장부에 적힙니다.</li></ol>',
         `<p class="week">가게 이름과 AI의 말은 ${measured}입니다. 매주 새 측정이 나오면 골목도 새로 만듭니다.</p></section>`,
         `<section id="practice"><h2>동네를 골라 연습</h2><p id="more">${practice.join('')}</p></section>`,
         `<section><h2>${ago(spare.at(-1).d)} 문 닫은 집도 아직 추천합니다</h2>`,
         `<p class="week">이번 주 AI 답변에 나온 식당과 카페 ${data.total.toLocaleString()}곳 가운데`,
         `${data.shut.length}곳은 폐업 신고가 끝난 집입니다.</p>`,
         closedList(spare.slice(-3).reverse()),
-        '<p class="act"><a href="check/">동네별로 보거나 AI가 준 답 확인하기</a></p></section></div>',
+        '<p class="act"><a href="check/">AI가 준 답을 붙여 문 닫은 집 찾기</a></p></section>',
+        `<section id="towns"><h2>내 동네는 몇 곳이 문 닫았나</h2><p class="towns">${towns}</p></section></div>`,
       ),
     });
   }
